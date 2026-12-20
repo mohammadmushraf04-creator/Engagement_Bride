@@ -5,7 +5,7 @@ import { Drapes, OPENING } from './drapes.js';
 import { launchFireworks } from './fireworks.js';
 import { initCardBehaviours, placeCards, loadMap } from './cards.js';
 import { initMusic, playMusic, offerMusic, musicPaused } from './music.js';
-import { initFlorals, throwFlowers } from './florals.js';
+import { paintVellum } from './vellum.js';
 
 const $ = (s) => document.querySelector(s);
 const body = document.body;
@@ -26,7 +26,7 @@ function placeStart(camera) {
 const STATIONS = [
   // the welcome: on the sign that hangs over the thrones, near enough to read (the arch and its drapes are seen on the
   // way in); nearer still on a phone held upright. The camera stands at eye height and looks up a little (`lookDy`).
-  { key: 'hero', pos: [0, 4.45, -6.45], yaw: 0, dist: 9.6, distPortrait: 7.7, camDy: -2.6, lookDy: -1.4, fill: 0.84, fillH: 0.5, maxW: 3.5, maxH: 2.2, via: LAYOUT.passage },
+  { key: 'hero', pos: [LAYOUT.sign.x, LAYOUT.sign.y, LAYOUT.sign.z + 0.05], yaw: 0, dist: 9.6, distPortrait: 7.7, camDy: -2.6, lookDy: -1.4, fill: 0.84, fillH: 0.5, maxW: LAYOUT.sign.w - 0.5, maxH: LAYOUT.sign.h - 0.4, via: LAYOUT.passage },
   // the garden: cards on gold easels down the aisle, each framed by a rose arch; the dua held in the great arch;
   // the last card in the gazebo. `after` steers the way on from a station clear of its arch.
   { key: 'invite', pos: [0, 2.45, -48], yaw: 0, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, stand: true, frame: 'arch' },
@@ -37,6 +37,11 @@ const STATIONS = [
   { key: 'final', pos: [0, 2.4, -121], yaw: 0, dist: 5.0, fill: 0.86, fillH: 0.84, maxW: 2.9, stand: true },
 ];
 const stationIndex = (i) => 1 + 2 * i;
+const ROSEBUD = `<svg class="rosebud" viewBox="-12 -12 24 24" aria-hidden="true">
+  <g class="rb-leaves"><path d="M0 4C-6 3-9 7-10 10C-6 10-2 8 0 4Z"/><path d="M0 4C6 3 9 7 10 10C6 10 2 8 0 4Z"/></g>
+  <g class="rb-bud"><path d="M0-7C5-4 5 3 0 5C-5 3-5-4 0-7Z"/><path class="rb-fold" d="M-3-2C-1 1 2 0 3-3"/></g>
+  <g class="rb-bloom"><circle r="7.5"/><circle class="rb-mid" r="5"/><path class="rb-swirl" d="M0 0m-2.5 0a2.5 2.5 0 1 1 2.5 2.5a1.5 1.5 0 1 1-1.2-1.6"/></g>
+</svg>`;
 const LAST = stationIndex(STATIONS.length - 1);
 
 function fontsReady() {
@@ -66,14 +71,14 @@ function flatMode() {
   body.classList.remove('is-loading');
   initCardBehaviours({ onReplay: () => scrollTo({ top: 0, behavior: 'smooth' }) });
   loadMap();
-  $('#open-btn').addEventListener('click', () => { body.classList.add('opened'); playMusic(); throwFlowers(); }, { once: true });
+  $('#open-btn').addEventListener('click', () => { body.classList.add('opened'); playMusic(); }, { once: true });
 }
 
 /* ---------------- 3D ---------------- */
 
 async function start() {
   initMusic();
-  initFlorals();
+  paintVellum();
   await fontsReady();
   if (!webglAvailable() || params.has('flat')) return flatMode();
 
@@ -156,7 +161,7 @@ async function start() {
   let warming = true;
   const pointer = new THREE.Vector2(), pointerSmooth = new THREE.Vector2();
 
-  const behaviours = initCardBehaviours({
+  initCardBehaviours({
     onDateRevealed: () => {
       const it = cards.items[STATIONS.findIndex((st) => st.key === 'date')];
       world.burst(it.anchor.clone().add(new THREE.Vector3(0, 0.4, 0.3)), { count: 220, speed: 2.1, spread: 1.2, up: 0.7 });
@@ -174,14 +179,14 @@ async function start() {
     onReplay: () => { location.href = location.pathname; },
   });
 
-  /* beads */
+  /* the navigation: a rosebud on a sage vine for each card; it opens into a rose at the card you are on */
   const beadList = $('#beads ol');
   STATIONS.forEach((s, i) => {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.i = i;
-    b.innerHTML = `<span class="bead-label">${document.querySelector(`[data-key="${s.key}"]`).dataset.label}</span>`;
+    b.innerHTML = `${ROSEBUD}<span class="bead-label">${document.querySelector(`[data-key="${s.key}"]`).dataset.label}</span>`;
     b.setAttribute('aria-label', document.querySelector(`[data-key="${s.key}"]`).dataset.label);
     b.addEventListener('click', () => goTo(i));
     li.appendChild(b);
@@ -222,7 +227,6 @@ async function start() {
     camera.fov = fovFor(camera.aspect);
     camera.updateProjectionMatrix();
     buildPath();
-    behaviours.redrawArch();
     cards.layout(camera);
     if (state.phase === 'sealed') placeGateHint();
   }
@@ -251,7 +255,6 @@ async function start() {
       onUpdate: () => { state.p = state.target = fly.p; },
     }, reduced ? 0.6 : OPENING.fly);
     if (!reduced) tl.to(renderer, { toneMappingExposure: 1.18, duration: 0.7, yoyo: true, repeat: 1, ease: 'sine.inOut' }, OPENING.rise);
-    tl.call(throwFlowers, null, reduced ? 0.6 : OPENING.petals + 0.3);
     tl.call(() => {
       state.phase = 'journey';
       gate.dispose();

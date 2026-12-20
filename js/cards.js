@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/CSS3DRenderer.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { LAYOUT } from './layout.js';
-import { archCardPath } from './arch.js';
 import { primeAudio } from './fireworks.js';
 
 export const EVENT = {
@@ -18,64 +17,30 @@ export const EVENT = {
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const SVGNS = 'http://www.w3.org/2000/svg';
 
-/* ---------------- shared decoration ---------------- */
-
-function drawArchFrame(card) {
-  const svg = card.querySelector('.arch-frame');
-  const w = card.offsetWidth, h = card.offsetHeight;
-  if (!w || !h || (svg.dataset.w === String(w) && svg.dataset.h === String(h))) return;
-  svg.dataset.w = w; svg.dataset.h = h;
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.setAttribute('width', w); svg.setAttribute('height', h);
-  svg.innerHTML = `
-    <defs>
-      <linearGradient id="archGold" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#A47F3B"/><stop offset=".5" stop-color="#D9B972"/><stop offset="1" stop-color="#9A7533"/>
-      </linearGradient>
-      <radialGradient id="archPaper" cx=".5" cy=".15" r=".9">
-        <stop offset="0" stop-color="#FFFEFB"/><stop offset=".7" stop-color="#FBF7EF"/><stop offset="1" stop-color="#F3EBDD"/>
-      </radialGradient>
-    </defs>
-    <path d="${archCardPath(w, h, 0)}" fill="url(#archPaper)"/>
-    <path d="${archCardPath(w, h, 10)}" fill="none" stroke="url(#archGold)" stroke-width="1.3"/>
-    <path d="${archCardPath(w, h, 15)}" fill="none" stroke="url(#archGold)" stroke-width=".6" opacity=".7"/>`;
-  const crown = document.createElementNS(SVGNS, 'path');
-  const cx = w / 2, cy = 4;
-  crown.setAttribute('d', `M${cx} ${cy - 3} l3 6 l6 3 l-6 3 l-3 6 l-3 -6 l-6 -3 l6 -3 z`);
-  crown.setAttribute('fill', 'url(#archGold)');
-  svg.appendChild(crown);
-}
-
-function addCorners() {
-  for (const p of document.querySelectorAll('.paper')) {
-    if (p.querySelector('.corners')) continue;
-    const c = document.createElement('span');
-    c.className = 'corners';
-    c.setAttribute('aria-hidden', 'true');
-    p.prepend(c);
-  }
-}
-
 /* ---------------- scratch to reveal ---------------- */
 
 function paintFoil(cv) {
   const g = cv.getContext('2d');
   const w = cv.width, h = cv.height;
   const grad = g.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, '#B38B44'); grad.addColorStop(0.35, '#E8CF8F'); grad.addColorStop(0.5, '#F7E7B6');
-  grad.addColorStop(0.65, '#D2B068'); grad.addColorStop(1, '#A47D38');
+  grad.addColorStop(0, '#A65E6A'); grad.addColorStop(0.35, '#E3A6AE'); grad.addColorStop(0.5, '#F8DCDD');
+  grad.addColorStop(0.65, '#CF8F98'); grad.addColorStop(1, '#9E5562');
   g.globalCompositeOperation = 'source-over';
   g.fillStyle = grad; g.fillRect(0, 0, w, h);
   // fine diamond lattice pressed into the foil
-  g.strokeStyle = 'rgba(255, 248, 225, 0.35)'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(255, 240, 242, 0.35)'; g.lineWidth = 1;
   for (let i = -h; i < w + h; i += 14) {
     g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
     g.beginPath(); g.moveTo(i + h, 0); g.lineTo(i, h); g.stroke();
   }
-  g.fillStyle = 'rgba(255, 252, 238, 0.9)';
-  g.font = `${Math.round(h * 0.2)}px serif`;
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('\u2726', w / 2, h / 2);
+  // a little rose pressed into the middle of the foil
+  g.fillStyle = 'rgba(255, 244, 246, 0.85)';
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    g.beginPath(); g.arc(w / 2 + Math.cos(a) * h * 0.06, h / 2 + Math.sin(a) * h * 0.06, h * 0.06, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = 'rgba(158, 79, 92, 0.55)';
+  g.beginPath(); g.arc(w / 2, h / 2, h * 0.035, 0, Math.PI * 2); g.fill();
 }
 
 // Each tile gives way after three scratches or taps. Every stroke also sweeps a band of foil away, so the
@@ -223,13 +188,9 @@ function setupActions({ onReplay }) {
 /* ---------------- public ---------------- */
 
 export function initCardBehaviours({ onDateRevealed, onReplay }) {
-  addCorners();
-  const card = document.querySelector('.arch-card');
-  drawArchFrame(card);
   setupScratch(document.querySelector('.st-date'), onDateRevealed);
   setupCountdown(document.querySelector('.st-count'));
   setupActions({ onReplay });
-  return { redrawArch: () => drawArchFrame(card) };
 }
 
 export function loadMap() {

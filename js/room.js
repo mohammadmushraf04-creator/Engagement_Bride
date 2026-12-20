@@ -19,7 +19,7 @@ const COL = {
 // the front room: a runner up the middle to the arch, and flower stands either side of it
 const AISLE = { halfW: 1.2, stands: [4.5, 8.5, 12.5], standX: 1.75 };
 // the welcome sign that hangs above the thrones; the hero card's text sits on it (see main.js)
-const SIGN = { x: 0, y: 4.45, z: -6.5, w: 4.0, h: 2.6 };
+const SIGN = LAYOUT.sign;
 // a texel of the fluting with no flute in it, for parts that share the pilasters' mesh but are plain
 const FLAT = [0.02, 0.5];
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
