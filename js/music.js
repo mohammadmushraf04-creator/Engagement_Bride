@@ -1,7 +1,7 @@
 // Background music: "Kun Faya Kun" (A.R. Rahman, Javed Ali, Mohit Chauhan, from the film Rockstar), streamed from the
 // official T-Series upload through YouTube's player, which is kept out of sight. The gold music button plays and pauses it.
-// TODO(family): the song is a suggestion until Rumaisa's family confirms it, and the looped stretch (start/end, in
-// seconds) still needs choosing by ear.
+// The family chose this song (20 Dec 2026). It loops the stretch from start to end, in seconds; move these to play
+// another part of the song.
 export const SONG = { id: 'T94PHkuydcw', start: 128, end: 188 };
 
 const $ = (s) => document.querySelector(s);
