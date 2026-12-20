@@ -317,7 +317,7 @@ body.opening #gate { opacity: 0; transition: opacity .5s; pointer-events: none; 
 .memory { text-align: center; }
 .memory-pre { font-style: italic; font-weight: 500; font-size: 20px; line-height: 1.3; }
 .memory-names { margin-top: 1px; }
-.st-invite .memory-rel { font-size: 15px; margin-top: 1px; color: var(--rose-ink-soft); }
+.st-invite .memory-rel { font-size: 15px; font-style: italic; font-weight: 400; color: var(--rose-ink-soft); }
 .divider { display: block; width: 80%; height: auto; margin: 9px auto 7px; overflow: visible; }
 
 /* ---------------- the date ---------------- */
@@ -420,6 +420,7 @@ body.opening #gate { opacity: 0; transition: opacity .5s; pointer-events: none; 
 .st-dua { width: 400px; }
 .dua-card { padding: 54px 36px 50px; border-radius: 60px; }
 .dua-card::before { border-radius: 52px; }
+.dua-translit { font-size: 17px; line-height: 1.5; letter-spacing: .02em; color: var(--rose-gold-deep); margin-bottom: 14px; }
 .dua { font-style: italic; font-size: 23px; line-height: 1.55; color: var(--rose-ink); }
 .ameen { margin-top: 18px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .ameen-ar { font-family: var(--arabic); font-weight: 500; font-size: 44px; line-height: 1.5; }
