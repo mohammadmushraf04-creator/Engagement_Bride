@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSS3DRenderer } from 'three/addons/CSS3DRenderer.js';
-import { buildWorld, LAYOUT, bayZ } from './world.js';
+import { buildWorld } from './world.js';
 import { Envelope, OPENING } from './envelope.js';
 import { launchFireworks } from './fireworks.js';
 import { initCardBehaviours, placeCards, loadMap } from './cards.js';
@@ -15,16 +15,23 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 // matches when the "turn your phone upright" screen covers everything; the 3D scene rests meanwhile
 const sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
 
-const START = new THREE.Vector3(0, 2.7, 16);
-const L = LAYOUT.cardInset;
+// The camera waits at the gate far enough back for the whole arch, its painted band and the flower stands at its
+// feet to fit the screen, whichever way up the screen is.
+const START = new THREE.Vector3();
+const START_LOOK = new THREE.Vector3(0, 3.8, 0);
+function placeStart(camera) {
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  START.set(0, 3.0, Math.max(4.6 / tanV, 4.3 / (tanV * camera.aspect)));
+}
 const STATIONS = [
-  { key: 'hero', pos: [0, 4.75, LAYOUT.gateZ + 0.3], yaw: 0, dist: 10.5, camDy: -1.35, fill: 0.84, fillH: 0.55, maxW: 4.9 },
-  { key: 'invite', pos: [-L, 2.95, bayZ(2)], yaw: Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
+  { key: 'hero', pos: [0, 3.35, -2.6], yaw: 0, dist: 8.2, camDy: -1.2, fill: 0.84, fillH: 0.5, maxW: 3.4 },
+  // the rest stand where the groom's did until the garden is built
+  { key: 'invite', pos: [-5.42, 2.95, -20.8], yaw: Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
   { key: 'date', pos: [0, 2.6, -44], yaw: 0, dist: 4.3, fill: 0.88, fillH: 0.8, maxW: 3.0, after: { x: 0, dy: 1.7 } },
-  { key: 'countdown', pos: [-L, 3.0, bayZ(10)], yaw: Math.PI / 2, dist: 4.3, fill: 0.88, fillH: 0.6, maxW: 2.6, chains: true },
-  { key: 'venue', pos: [L, 2.95, bayZ(13)], yaw: -Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
+  { key: 'countdown', pos: [-5.42, 3.0, -56], yaw: Math.PI / 2, dist: 4.3, fill: 0.88, fillH: 0.6, maxW: 2.6, chains: true },
+  { key: 'venue', pos: [5.42, 2.95, -69.2], yaw: -Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
   { key: 'dua', pos: [0, 3.3, -82], yaw: 0, dist: 4.8, fill: 0.86, fillH: 0.7, maxW: 2.6, after: { x: 3.4, dy: 0.3 } },
-  { key: 'final', pos: [0, 3.0, LAYOUT.pavilionZ + 0.9], yaw: 0, dist: 5.0, fill: 0.86, fillH: 0.84, maxW: 2.9 },
+  { key: 'final', pos: [0, 3.0, -99.1], yaw: 0, dist: 5.0, fill: 0.86, fillH: 0.84, maxW: 2.9 },
 ];
 const stationIndex = (i) => 1 + 2 * i;
 const LAST = stationIndex(STATIONS.length - 1);
@@ -91,11 +98,12 @@ async function start() {
   camera.updateProjectionMatrix();
 
   const world = buildWorld({ scene, renderer, quality });
-  world.jali.position.set(0, 3.4, -84.5);
-  world.jali.scale.setScalar(0.82);
 
-  /* camera path through every station */
-  const cams = [START.clone()], looks = [new THREE.Vector3(START.x, START.y, START.z - 10)];
+  /* camera path through every station; rebuilt when the screen changes shape, since the gate view depends on it */
+  let camCurve, lookCurve, N;
+  function buildPath() {
+  placeStart(camera);
+  const cams = [START.clone()], looks = [START_LOOK.clone()];
   STATIONS.forEach((s, i) => {
     const anchor = new THREE.Vector3(...s.pos);
     const facing = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
@@ -113,9 +121,11 @@ async function start() {
     cams.push(cam);
     looks.push(anchor);
   });
-  const camCurve = new THREE.CatmullRomCurve3(cams, false, 'centripetal');
-  const lookCurve = new THREE.CatmullRomCurve3(looks, false, 'centripetal');
-  const N = cams.length;
+  camCurve = new THREE.CatmullRomCurve3(cams, false, 'centripetal');
+  lookCurve = new THREE.CatmullRomCurve3(looks, false, 'centripetal');
+  N = cams.length;
+  }
+  buildPath();
 
   const cards = placeCards({ scene, stations: STATIONS, goldMaterial: world.mats.gold });
   const VENUE = STATIONS.findIndex((s) => s.key === 'venue');
@@ -190,7 +200,7 @@ async function start() {
     camera.aspect = w / h;
     camera.fov = fovFor(camera.aspect);
     camera.updateProjectionMatrix();
-    world.setReflection(w, h);
+    buildPath();
     behaviours.redrawArch();
     cards.layout(camera);
     if (state.phase === 'sealed') {
@@ -200,7 +210,7 @@ async function start() {
   }
   function placeGateHint() {
     camera.position.copy(START);
-    camera.lookAt(START.x, START.y, START.z - 10);
+    camera.lookAt(START_LOOK);
     camera.updateMatrixWorld();
     envelope.group.updateMatrixWorld(true);
     const s = envelope.sealScreen(camera);
@@ -435,7 +445,7 @@ async function start() {
   await warmUp();
   if (params.has('open') && jump < 0) setTimeout(openEnvelope, 600);
 
-  window.__invite = { state, goTo, camera, scene, renderer };
+  window.__invite = { state, goTo, camera, scene, renderer, world, stations: STATIONS };
 }
 
 start().catch((err) => {

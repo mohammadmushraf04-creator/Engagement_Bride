@@ -198,6 +198,31 @@ const CHECKS = {
     noErrors(page);
   },
 
+  async room() {
+    const page = await openPage('/?s=hero', { reduced: true });
+    await frames(page, 3);
+    const r = await page.evaluate(() => ({ door: window.__invite.world?.room?.doorOpen, phase: window.__invite.state.phase }));
+    expect(r.door === 0, `doors at the welcome should be shut, doorOpen = ${r.door}`);
+    await sleep(2500); // the names and flowers bloom in over a second or two
+    await shot(page, 'station-hero');
+    noErrors(page);
+  },
+
+  async budget() {
+    const page = await openPage('/?s=hero', { reduced: true });
+    // station order comes from main.js: the 3D renderer reorders the sections in the page
+    const keys = await page.evaluate(() => window.__invite.stations.map((s) => s.key));
+    const over = [];
+    for (let i = 0; i < keys.length; i++) {
+      await arrive(page, i);
+      const b = await budget(page);
+      console.log(`  ${keys[i].padEnd(10)} ${String(b.calls).padStart(3)} calls ${String(b.triangles).padStart(7)} triangles`);
+      if (b.calls > 40 || b.triangles > 300000) over.push(`${keys[i]} ${b.calls}/${b.triangles}`);
+    }
+    expect(!over.length, `over budget (40 calls / 300k triangles): ${over.join(', ')}`);
+    noErrors(page);
+  },
+
   async flat() {
     const page = await openPage('/?flat');
     const heights = await page.evaluate(() => [...document.querySelectorAll('.station')].map((s) => s.offsetHeight));

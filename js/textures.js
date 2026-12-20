@@ -426,84 +426,96 @@ export function sealTextures(px = 1024) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Architecture surfaces                                                */
+/* The arch room                                                        */
 /* ------------------------------------------------------------------ */
 
-export function marbleTexture(size = 512, seed = 3, base = '#F6F0E6') {
-  const c = canvas(size, size);
+// The painted band round the arch, from the reference photo: maroon quatrefoils and black eight-point stars on
+// ivory, between thin dark rules. One tile is 1.1 m of band; u runs along the band, v across it (0 = the opening).
+export function archBandTexture(px = 256) {
+  const W = px * 2, H = px;
+  const c = canvas(W, H);
   const g = c.getContext('2d');
-  const rand = rng(seed);
-  g.fillStyle = base; g.fillRect(0, 0, size, size);
-  // soft clouds
-  for (let i = 0; i < 26; i++) {
-    const x = rand() * size, y = rand() * size, r = size * (0.08 + rand() * 0.25);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    const warm = rand() < 0.5;
-    gr.addColorStop(0, warm ? 'rgba(226, 208, 180, 0.22)' : 'rgba(255, 255, 255, 0.35)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, size, size);
-  }
-  // veins, drawn wrapped so the tile repeats
-  g.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    let x = rand() * size, y = rand() * size, a = rand() * Math.PI * 2;
-    g.strokeStyle = `rgba(${170 + rand() * 30}, ${150 + rand() * 25}, ${120 + rand() * 20}, ${0.12 + rand() * 0.16})`;
-    g.lineWidth = 0.6 + rand() * 1.4;
-    for (let s = 0; s < 70; s++) {
-      const nx = x + Math.cos(a) * 6, ny = y + Math.sin(a) * 6;
-      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
-        g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(nx + ox, ny + oy); g.stroke();
+  g.fillStyle = '#F4EBDC'; g.fillRect(0, 0, W, H);
+  const rule = (y, w, col) => { g.fillStyle = col; g.fillRect(0, y - w / 2, W, w); };
+  rule(H * 0.05, H * 0.022, '#1E1A1A'); rule(H * 0.1, H * 0.012, '#7A1E25');
+  rule(H * 0.95, H * 0.022, '#1E1A1A'); rule(H * 0.9, H * 0.012, '#7A1E25');
+  const cy = H / 2, R = H * 0.3;
+  const petal = (x, y, ang, len, wid) => {
+    g.save(); g.translate(x, y); g.rotate(ang);
+    g.beginPath(); g.moveTo(0, 0);
+    g.quadraticCurveTo(wid, len * 0.5, 0, len); g.quadraticCurveTo(-wid, len * 0.5, 0, 0);
+    g.fill(); g.stroke(); g.restore();
+  };
+  for (let k = 0; k < 4; k++) {
+    const x = (k + 0.5) * (W / 4);
+    for (const dx of [0, W, -W]) {
+      if (k % 2 === 0) {
+        // quatrefoil: four maroon petals in an X, outlined in black, with a black heart
+        g.fillStyle = '#7A1E25'; g.strokeStyle = '#1E1A1A'; g.lineWidth = H * 0.018;
+        for (let i = 0; i < 4; i++) petal(x + dx, cy, Math.PI / 4 + (i * Math.PI) / 2, R * 1.05, R * 0.5);
+        g.fillStyle = '#1E1A1A'; g.beginPath(); g.arc(x + dx, cy, R * 0.16, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#F4EBDC'; g.beginPath(); g.arc(x + dx, cy, R * 0.07, 0, Math.PI * 2); g.fill();
+      } else {
+        // eight-point star: two black squares, an ivory heart and a maroon dot
+        g.fillStyle = '#1E1A1A';
+        for (const rot of [0, Math.PI / 4]) {
+          g.save(); g.translate(x + dx, cy); g.rotate(rot); g.fillRect(-R * 0.62, -R * 0.62, R * 1.24, R * 1.24); g.restore();
+        }
+        g.fillStyle = '#F4EBDC'; g.beginPath(); g.arc(x + dx, cy, R * 0.45, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#7A1E25'; g.beginPath(); g.arc(x + dx, cy, R * 0.22, 0, Math.PI * 2); g.fill();
       }
-      x = nx; y = ny; a += (rand() - 0.5) * 0.5;
+    }
+    // small black diamonds against the rules, between the motifs
+    const xd = k * (W / 4);
+    g.fillStyle = '#1E1A1A';
+    for (const yy of [H * 0.17, H * 0.83]) {
+      g.beginPath(); g.moveTo(xd, yy - H * 0.05); g.lineTo(xd + H * 0.05, yy); g.lineTo(xd, yy + H * 0.05); g.lineTo(xd - H * 0.05, yy); g.closePath(); g.fill();
     }
   }
-  grain(g, size, size, size * size * 0.02, rand, 0.03);
-  return toTexture(c, { repeat: true, aniso: 8 });
+  grain(g, W, H, W * H * 0.002, rng(5), 0.05);
+  const t = toTexture(c, { repeat: true, aniso: 8 });
+  return t;
 }
 
-export function floorTexture(size = 1024) {
+// Soft mottled plaster, near white so vertex colours set the tint. Tiles; one tile is about 3 m.
+export function plasterTexture(size = 512) {
   const c = canvas(size, size);
   const g = c.getContext('2d');
-  const rand = rng(11);
-  const marble = marbleTexture(size, 21, '#F3ECE1').image;
-  g.drawImage(marble, 0, 0);
-  const n = 4, t = size / n;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    g.fillStyle = `rgba(${rand() < 0.5 ? '255,255,255' : '214,196,168'}, ${0.05 + rand() * 0.08})`;
-    g.fillRect(i * t, j * t, t, t);
+  const rand = rng(23);
+  g.fillStyle = '#F2EEE8'; g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * size, y = rand() * size, r = size * (0.02 + rand() * 0.08);
+    const v = 225 + Math.round(rand() * 30);
+    g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.08)`;
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill(); }
   }
-  g.strokeStyle = 'rgba(196, 172, 134, 0.55)';
-  g.lineWidth = 2;
-  for (let i = 0; i <= n; i++) {
-    g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, size); g.stroke();
-    g.beginPath(); g.moveTo(0, i * t); g.lineTo(size, i * t); g.stroke();
-  }
-  // small inlaid diamonds at tile corners
-  g.fillStyle = 'rgba(190, 150, 84, 0.55)';
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-    const x = i * t, y = j * t, r = t * 0.07;
-    g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill();
-  }
-  return toTexture(c, { repeat: true, aniso: 8 });
+  grain(g, size, size, size * size * 0.01, rand, 0.03);
+  return toTexture(c, { repeat: true });
 }
 
-// Pietra-dura style border strip: eight-point stars between gold lines.
-export function inlayTexture(w = 256, h = 1024) {
-  const c = canvas(w, h);
+// Light oak planks running away from the guest. One tile is 2 m square: 10 planks, joints staggered.
+export function woodFloorTexture(size = 1024) {
+  const c = canvas(size, size);
   const g = c.getContext('2d');
-  g.fillStyle = '#F4EDE2'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#C4A15E';
-  g.fillRect(w * 0.06, 0, w * 0.035, h); g.fillRect(w * 0.905, 0, w * 0.035, h);
-  const step = h / 4;
-  for (let i = 0; i < 4; i++) {
-    const y = step * (i + 0.5);
-    g.fillStyle = '#B8944F'; drawStar8(g, w / 2, y, w * 0.3); g.fill();
-    g.fillStyle = '#F7F1E6'; drawStar8(g, w / 2, y, w * 0.2); g.fill();
-    g.fillStyle = '#8E9A78'; g.beginPath(); g.arc(w / 2, y, w * 0.07, 0, Math.PI * 2); g.fill();
-    // small diamonds between stars
-    g.fillStyle = '#C9A866';
-    const yy = step * i;
-    g.beginPath(); g.moveTo(w / 2, yy - w * 0.08); g.lineTo(w / 2 + w * 0.08, yy); g.lineTo(w / 2, yy + w * 0.08); g.lineTo(w / 2 - w * 0.08, yy); g.closePath(); g.fill();
+  const rand = rng(31);
+  const n = 10, pw = size / n;
+  for (let i = 0; i < n; i++) {
+    const tones = ['#D7B48A', '#CFAA7E', '#DDBC94', '#C9A275', '#D3AF84'];
+    let y = -rand() * size;
+    while (y < size) {
+      const len = size * (0.45 + rand() * 0.5);
+      g.fillStyle = tones[Math.floor(rand() * tones.length)];
+      g.fillRect(i * pw, y, pw, len);
+      // grain
+      g.strokeStyle = 'rgba(120, 80, 40, 0.12)'; g.lineWidth = 1;
+      for (let k = 0; k < 6; k++) {
+        const x = i * pw + rand() * pw;
+        g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 4, y + len * 0.3, x - 4, y + len * 0.6, x + 2, y + len); g.stroke();
+      }
+      g.fillStyle = 'rgba(90, 60, 30, 0.35)'; g.fillRect(i * pw, y, pw, 2);
+      y += len;
+    }
+    g.fillStyle = 'rgba(90, 60, 30, 0.3)'; g.fillRect(i * pw, 0, 2, size);
   }
   return toTexture(c, { repeat: true, aniso: 8 });
 }
@@ -518,32 +530,6 @@ export function glowTexture(size = 256, inner = 'rgba(255, 236, 190, 1)', outer 
   gr.addColorStop(1, outer);
   g.fillStyle = gr; g.fillRect(0, 0, size, size);
   return toTexture(c);
-}
-
-// Cypress foliage: dense overlapping sprays of scale leaves. As a colour map it is near white so the trees' vertex
-// colours show through with fine light and dark speckle; as a bump map it gives the surface its tufted texture.
-const foliageCache = {};
-export function foliageTexture(bump = false, size = 256) {
-  const key = `${bump}${size}`;
-  if (foliageCache[key]) return foliageCache[key];
-  const c = canvas(size, size);
-  const g = c.getContext('2d');
-  const rand = rng(41);
-  g.fillStyle = bump ? '#3A3A3A' : '#A9AE98';
-  g.fillRect(0, 0, size, size);
-  for (let i = 0; i < 2600; i++) {
-    const x = rand() * size, y = rand() * size;
-    const l = 0.25 + rand() * 0.75;
-    const w = size * (0.006 + rand() * 0.01), h = w * (2.2 + rand() * 1.6);
-    const v = Math.round(bump ? 60 + l * 195 : 170 + l * 85);
-    g.fillStyle = bump ? `rgb(${v},${v},${v})` : `rgb(${v - 8},${v},${Math.round(v * 0.86)})`;
-    const rot = (rand() - 0.5) * 0.9;
-    // drawn again across the edges so the texture tiles without seams
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
-      g.beginPath(); g.ellipse(x + dx, y + dy, w, h, rot, 0, Math.PI * 2); g.fill();
-    }
-  }
-  return (foliageCache[key] = toTexture(c, { srgb: !bump, repeat: true }));
 }
 
 export function petalTexture(size = 128) {
@@ -562,26 +548,3 @@ export function petalTexture(size = 128) {
   return toTexture(c);
 }
 
-// Circular jali (pierced screen) of interlaced eight-point stars, as an alpha mask.
-export function jaliTexture(size = 1024) {
-  const c = canvas(size, size);
-  const g = c.getContext('2d');
-  const r = size / 2;
-  g.fillStyle = '#fff';
-  g.beginPath(); g.arc(r, r, r * 0.99, 0, Math.PI * 2); g.fill();
-  g.globalCompositeOperation = 'destination-out';
-  const cell = size / 9;
-  for (let i = -1; i < 11; i++) for (let j = -1; j < 11; j++) {
-    const x = i * cell + (j % 2 ? cell / 2 : 0), y = j * cell * 0.87;
-    if (Math.hypot(x - r, y - r) > r * 0.84) continue;
-    drawStar8(g, x, y, cell * 0.36); g.fill();
-    g.beginPath(); g.arc(x + cell / 2, y + cell * 0.43, cell * 0.08, 0, Math.PI * 2); g.fill();
-  }
-  // keep a solid rim with a ring of small openings
-  g.beginPath(); g.arc(r, r, r * 0.9, 0, Math.PI * 2); g.lineWidth = r * 0.02; g.stroke();
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    g.beginPath(); g.arc(r + Math.cos(a) * r * 0.93, r + Math.sin(a) * r * 0.93, r * 0.018, 0, Math.PI * 2); g.fill();
-  }
-  return toTexture(c, { srgb: false });
-}
