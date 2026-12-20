@@ -81,7 +81,7 @@ body.is-loading:not(.warming) #stations { visibility: hidden; }
 }
 .station:not(.is-live) * { pointer-events: none; }
 
-/* ---------------- the drapes gate ---------------- */
+/* ---------------- the curtain gate: a ring round the rope's tassel, and the hint under it ---------------- */
 #gate { position: fixed; inset: 0; z-index: 7; --sx: 50vw; --sy: 50vh; --sr: 80px; }
 #open-btn {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -103,10 +103,11 @@ body.is-loading:not(.warming) #stations { visibility: hidden; }
   35% { opacity: .9; }
   100% { transform: scale(1.18); opacity: 0; }
 }
+/* the hint sits beside the tassel, on the curtain's side, clear of the flowers at the arch's foot */
 .gate-hint {
   position: absolute;
-  left: 50%; top: calc(var(--sy) + var(--sr) + 34px);
-  transform: translateX(-50%);
+  right: calc(100% - var(--sx) + var(--sr) + 18px); top: var(--sy);
+  transform: translateY(-50%);
   white-space: nowrap;
   font-style: italic; font-size: 20px; letter-spacing: .02em;
   color: var(--gold-deep);
@@ -115,7 +116,7 @@ body.is-loading:not(.warming) #stations { visibility: hidden; }
 }
 @keyframes breathe { 50% { opacity: .55; } }
 body.opening #gate { opacity: 0; transition: opacity .5s; pointer-events: none; }
-.flat-seal { display: none; }
+.flat-rope { display: none; }
 
 /* ---------------- HUD ---------------- */
 #beads {
@@ -483,22 +484,25 @@ body.flat #stations {
 body.flat .station { opacity: 1; width: min(92vw, 420px); }
 body.flat .station * { pointer-events: auto; }
 body.flat .hero-title { font-size: min(50px, 11vw); white-space: nowrap; }
-/* without 3D, the gate is blush satin drawn shut, with the gold medallion where the drapes meet */
+/* without 3D, the gate is a blush satin curtain with a gold rope and tassel at its right; pulled, it rises away */
 body.flat #gate {
-  display: grid; place-items: center;
   background: linear-gradient(90deg, rgba(120, 60, 50, .12), transparent 8%, transparent 92%, rgba(120, 60, 50, .12)),
     repeating-linear-gradient(90deg, #EDB8B1 0 10px, #F6D3CD 24px, #F2C4BE 36px, #E9AEA7 48px, #EDB8B1 54px);
+  transition: transform 1.6s var(--ease), visibility 0s 1.6s;
 }
-body.flat.opened #gate { display: none; }
-body.flat .flat-seal {
-  display: grid; place-items: center;
-  width: 190px; height: 190px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 32%, #F8DE92, #E3BA5C 45%, #C69638 80%, #9A6E22);
-  box-shadow: inset 0 0 0 9px rgba(255, 236, 170, .35), inset 0 0 0 12px rgba(110, 72, 18, .3), 0 20px 40px -20px rgba(80, 54, 18, .6);
-  font-family: var(--arabic); font-size: 19px; color: #FFF0C4; text-shadow: 0 2px 2px rgba(80, 50, 10, .55);
-  pointer-events: none;
+body.flat.opened #gate { transform: translateY(-100%); visibility: hidden; pointer-events: none; }
+body.flat .flat-rope { display: block; position: absolute; right: 18%; top: 0; height: 64%; width: 40px; pointer-events: none; }
+.flat-cord {
+  position: absolute; left: 50%; top: 0; bottom: 34px; width: 7px; transform: translateX(-50%); border-radius: 4px;
+  background: repeating-linear-gradient(160deg, #F3DC9A 0 4px, #C9A04E 4px 8px, #8C6A2C 8px 10px);
 }
-body.flat .gate-hint { top: calc(50% + 140px); }
+.flat-tassel {
+  position: absolute; left: 50%; bottom: -40px; width: 40px; height: 76px; transform: translateX(-50%);
+  background: radial-gradient(circle at 50% 12%, #F6E3A8 0 9px, transparent 10px),
+    linear-gradient(90deg, #8C6A2C, #E8CC84 40%, #C9A04E 60%, #8C6A2C);
+  clip-path: polygon(40% 0, 60% 0, 62% 26%, 100% 100%, 0 100%, 38% 26%);
+}
+body.flat .gate-hint { right: calc(18% + 34px); top: calc(64% + 4px); }
 body.flat .gate-ring { display: none; }
 
 /* ---------------- phones held sideways ---------------- */

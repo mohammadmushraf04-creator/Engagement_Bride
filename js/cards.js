@@ -293,8 +293,8 @@ export function placeCards({ scene, stations, goldMaterial }) {
       for (const it of items) {
         const { el, obj, s } = it;
         const w = el.offsetWidth || 360, h = el.offsetHeight || 500;
-        const Hv = 2 * s.dist * tan, Wv = Hv * camera.aspect;
-        const k = Math.min((s.fill * Wv) / w, (s.fillH * Hv) / h, s.maxW / w);
+        const Hv = 2 * (s.distNow ?? s.dist) * tan, Wv = Hv * camera.aspect;
+        const k = Math.min((s.fill * Wv) / w, (s.fillH * Hv) / h, s.maxW / w, s.maxH ? s.maxH / h : Infinity);
         obj.scale.setScalar(k);
         it.worldW = w * k; it.worldH = h * k;
         if (it.easel) {

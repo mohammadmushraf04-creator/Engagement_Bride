@@ -25,8 +25,6 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Parisienne&family=Pinyon+Script&display=swap">
   <!-- Markazi Text, trimmed to the Bismillah ligature and the word Ameen -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Markazi+Text:wght@500&text=%EF%B7%BD%D8%A2%D9%85%D9%8A%D9%86&display=block">
-  <!-- Amiri Bold, trimmed to the letters of the two-line Bismillah on the seal -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&text=%20%D8%A7%D8%A8%D8%AD%D8%B1%D8%B3%D9%80%D9%84%D9%85%D9%86%D9%87%D9%8A&display=block">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
@@ -52,13 +50,14 @@
 
   <canvas id="gl" aria-hidden="true"></canvas>
 
-  <!-- The closed drapes. The 3D medallion is drawn on the canvas; this button makes the whole screen tappable. -->
+  <!-- The curtain across the arch. The 3D rope and tassel are drawn on the canvas; this button makes the whole screen
+       tappable, and its ring and hint sit round the tassel. -->
   <div id="gate">
-    <button id="open-btn" type="button" aria-label="Open the invitation">
+    <button id="open-btn" type="button" aria-label="Pull the rope to raise the curtain">
       <span class="gate-ring" aria-hidden="true"></span>
-      <span class="gate-hint">Tap to open</span>
+      <span class="gate-hint">Pull the rope</span>
     </button>
-    <div class="flat-seal" aria-hidden="true"><span>&#xFDFD;</span></div>
+    <div class="flat-rope" aria-hidden="true"><span class="flat-cord"></span><span class="flat-tassel"></span></div>
   </div>
 
   <nav id="beads" aria-label="Invitation sections" hidden>

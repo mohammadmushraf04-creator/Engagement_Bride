@@ -24,7 +24,9 @@ function placeStart(camera) {
   START.set(0, 3.0, Math.max(4.6 / tanV, 4.3 / (tanV * camera.aspect)));
 }
 const STATIONS = [
-  { key: 'hero', pos: [0, 3.35, -2.6], yaw: 0, dist: 8.2, camDy: -1.2, fill: 0.84, fillH: 0.5, maxW: 3.4, via: LAYOUT.passage },
+  // the welcome: on the sign that hangs over the thrones, near enough to read (the arch and its drapes are seen on the
+  // way in); nearer still on a phone held upright. The camera stands at eye height and looks up a little (`lookDy`).
+  { key: 'hero', pos: [0, 4.45, -6.45], yaw: 0, dist: 9.6, distPortrait: 7.7, camDy: -2.6, lookDy: -1.4, fill: 0.84, fillH: 0.5, maxW: 3.5, maxH: 2.2, via: LAYOUT.passage },
   // the garden: cards on gold easels down the aisle, each framed by a rose arch; the dua held in the great arch;
   // the last card in the gazebo. `after` steers the way on from a station clear of its arch.
   { key: 'invite', pos: [0, 2.45, -48], yaw: 0, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, stand: true, frame: 'arch' },
@@ -40,7 +42,6 @@ const LAST = stationIndex(STATIONS.length - 1);
 function fontsReady() {
   const wait = Promise.all([
     document.fonts.load('500 40px "Markazi Text"', '\uFDFD'),
-    document.fonts.load('700 40px "Amiri"', 'بسم الله'),
     document.fonts.load('40px "Pinyon Script"'),
     document.fonts.load('20px "Cormorant Garamond"'),
     document.fonts.load('italic 20px "Cormorant Garamond"'),
@@ -112,7 +113,8 @@ async function start() {
   STATIONS.forEach((s, i) => {
     const anchor = new THREE.Vector3(...s.pos);
     const facing = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
-    const cam = anchor.clone().addScaledVector(facing, s.dist);
+    s.distNow = (camera.aspect < 0.8 && s.distPortrait) || s.dist;
+    const cam = anchor.clone().addScaledVector(facing, s.distNow);
     cam.y += s.camDy || 0;
     const via = i > 0 && STATIONS[i - 1].via;
     if (via) {
@@ -130,7 +132,7 @@ async function start() {
       knots.push(cams.length - 1);
     }
     cams.push(cam);
-    looks.push(anchor);
+    looks.push(anchor.clone().setY(anchor.y + (s.lookDy || 0)));
     knots.push(cams.length - 1);
   });
   camCurve = new THREE.CatmullRomCurve3(cams, false, 'centripetal');
@@ -228,7 +230,7 @@ async function start() {
     camera.position.copy(START);
     camera.lookAt(START_LOOK);
     camera.updateMatrixWorld();
-    const s = gate.medallionScreen(camera);
+    const s = gate.handleScreen(camera);
     if (!s) return;
     const hint = $('#gate');
     hint.style.setProperty('--sx', `${s.x}px`);
@@ -248,7 +250,7 @@ async function start() {
       p: stationIndex(0), duration: reduced ? 0.8 : 3.2, ease: 'power2.inOut',
       onUpdate: () => { state.p = state.target = fly.p; },
     }, reduced ? 0.6 : OPENING.fly);
-    if (!reduced) tl.to(renderer, { toneMappingExposure: 1.18, duration: 0.7, yoyo: true, repeat: 1, ease: 'sine.inOut' }, OPENING.part);
+    if (!reduced) tl.to(renderer, { toneMappingExposure: 1.18, duration: 0.7, yoyo: true, repeat: 1, ease: 'sine.inOut' }, OPENING.rise);
     tl.call(throwFlowers, null, reduced ? 0.6 : OPENING.petals + 0.3);
     tl.call(() => {
       state.phase = 'journey';

@@ -283,7 +283,7 @@ Run Task 9 and Task 10 before Task 8, because Task 8's preview image is taken fr
 - Create: `js/chandelier.js` (crystal chandeliers)
 - Modify: `js/textures.js` (marble, panelled wall, coffered ceiling, tufted velvet)
 - Modify: `js/room.js` (marble floor, panelled walls, pilasters, coffered ceiling, chandeliers, thrones, flower backdrop and sign mount above the chairs, fuller flowers, contact shadows, window light)
-- Modify: `js/drapes.js` (deeper folds, satin sheen, gold tie-backs)
+- Modify: `js/drapes.js` (a festoon curtain raised by a gold pull rope, replacing the parting drapes and the medallion; see the spec's second amendment)
 - Modify: `tools/check.mjs` (`grand`)
 
 **Interfaces:**

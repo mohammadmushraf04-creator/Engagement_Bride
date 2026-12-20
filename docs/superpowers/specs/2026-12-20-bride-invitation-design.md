@@ -144,3 +144,13 @@ After seeing the first preview, the user said the welcome view and the cards loo
   - the double-chevron button
   - the loader
   - the 2D flowers flung across the screen
+
+### Amendment (20 December 2026, later): a curtain raised by a rope
+
+The user asked for the Bismillah medallion on the gate to be replaced by a rope that raises the curtain, as in a cinema hall. This replaces the Gate and Opening described above.
+
+- **Gate:** one blush satin festoon curtain hangs across the arch, down to the floor, with daylight glowing through it. A twisted gold rope with a large tassel hangs at the right of the opening, from a pulley hidden behind the arch. "Pull the rope" sits beside the tassel.
+- **Opening, on tap, scroll or swipe:** the rope is tugged down and springs back. The curtain rises on its cords: its hem lifts in scallops, and the cloth gathers into ruched swags under the arch's crown. Petals fall from the garland, the music starts, and the camera eases in to the stage.
+- **After opening:** the curtain stays raised in its swags, and the rope stays at the side of the arch.
+- **Bismillah:** it no longer appears on the gate. It stays on the loader and at the top of the invitation card.
+- **No 3D:** the plain page shows the curtain with a gold rope and tassel drawn in CSS. Tapped, the curtain slides up out of sight.

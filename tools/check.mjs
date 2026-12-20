@@ -226,6 +226,91 @@ const CHECKS = {
     noErrors(page);
   },
 
+  // the bride's own look: vellum cards in rose-wine ink with painted roses, none of the groom's gold-brown inks,
+  // every line readable against its card, rosebuds for the navigation, and none of the groom's pieces left
+  async look() {
+    const page = await openPage('/?s=invite', { reduced: true });
+    const r = await page.evaluate(() => {
+      const GROOM = ['rgb(139, 106, 46)', 'rgb(122, 90, 36)', 'rgb(110, 91, 69)', 'rgb(75, 58, 40)'];
+      const parse = (c) => {
+        const m = c && c.match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+        return { r, g, b, a };
+      };
+      const lum = ({ r, g, b }) => {
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const over = (t, u) => ({ r: t.r * t.a + u.r * (1 - t.a), g: t.g * t.a + u.g * (1 - t.a), b: t.b * t.a + u.b * (1 - t.a), a: 1 });
+      const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      // the colour behind an element: the backgrounds of it and its ancestors in the card, laid over white; the
+      // welcome's text stands on the 3D sign's blush board instead
+      const bgOf = (el, station) => {
+        let base = station.dataset.key === 'hero' ? { r: 251, g: 233, b: 229, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+        const chain = [];
+        for (let e = el; e && e !== station.parentElement; e = e.parentElement) chain.unshift(e);
+        for (const e of chain) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) base = over(c, base); }
+        return base;
+      };
+      const bad = [], low = [], missing = [];
+      for (const station of document.querySelectorAll('.station')) {
+        const key = station.dataset.key;
+        const card = station.querySelector('.vellum');
+        if (key !== 'hero' && (!card || !getComputedStyle(card).backgroundImage.includes('url('))) missing.push(key);
+        if (card && GROOM.includes(getComputedStyle(card).backgroundColor)) bad.push(`${key} card background`);
+        for (const el of station.querySelectorAll('*')) {
+          const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!own || el.closest('.visually-hidden, iframe')) continue;
+          const cs = getComputedStyle(el);
+          if (GROOM.includes(cs.color)) bad.push(`${key} ${el.className || el.tagName}: ${cs.color}`);
+          const fg = parse(cs.color), bg = bgOf(el, station);
+          const big = el.matches('h1, h2, .script-title, .person, .hero-names, .hero-names *, .hero-title, .ameen *') || parseFloat(cs.fontSize) >= 24;
+          const need = big ? 3 : 4.5, got = contrast(fg, bg);
+          if (got < need) low.push(`${key} "${el.textContent.trim().slice(0, 24)}" ${got.toFixed(2)} < ${need}`);
+        }
+      }
+      return {
+        bad, low, missing,
+        buds: document.querySelectorAll('#beads button svg.rosebud').length,
+        buttons: document.querySelectorAll('#beads button').length,
+        leftovers: ['.hero-veil', '.butterfly', '.wreath', '.flower-toss', '.corners', '.arch-frame'].filter((s) => document.querySelector(s)),
+        ink: getComputedStyle(document.documentElement).getPropertyValue('--rose-ink').trim().toUpperCase(),
+      };
+    });
+    expect(!r.bad.length, `the groom's inks are still used: ${r.bad.slice(0, 4).join('; ')}`);
+    expect(!r.low.length, `text too faint to read: ${r.low.slice(0, 4).join('; ')}`);
+    expect(!r.missing.length, `cards without their painted roses: ${r.missing.join(', ')}`);
+    expect(r.buttons > 0 && r.buds === r.buttons, `${r.buds} of ${r.buttons} navigation buttons are rosebuds`);
+    expect(!r.leftovers.length, `pieces of the groom's look are left: ${r.leftovers.join(', ')}`);
+    expect(r.ink === '#5C1F2E', `--rose-ink is "${r.ink}"`);
+    noErrors(page);
+  },
+
+  // the grand room: royal thrones, crystal chandeliers and a marble floor, inside the phone's budget
+  async grand() {
+    const page = await openPage('/?s=hero', { reduced: true });
+    await frames(page, 3);
+    const r = await page.evaluate(() => {
+      const { scene } = window.__invite;
+      const named = (n) => { const out = []; scene.traverse((o) => { if (o.name === n) out.push(o); }); return out; };
+      const gold = scene.getObjectByName('throne gold');
+      let h = 0;
+      if (gold) { gold.geometry.computeBoundingBox(); const b = gold.geometry.boundingBox; h = b.max.y - b.min.y; }
+      return { thrones: named('throne').length, chandeliers: named('chandelier').length, marble: !!scene.getObjectByName('marble floor'), h };
+    });
+    expect(r.thrones === 2, `${r.thrones} thrones`);
+    expect(r.h >= 1.6, `the thrones are only ${r.h.toFixed(2)} m tall`);
+    expect(r.chandeliers >= 2, `${r.chandeliers} chandeliers`);
+    expect(r.marble, 'no marble floor');
+    const b = await budget(page);
+    console.log(`  hero ${b.calls} calls, ${b.triangles} triangles`);
+    expect(b.calls <= 40 && b.triangles <= 300000, `over budget at the welcome: ${b.calls} calls, ${b.triangles} triangles`);
+    await sleep(2500);
+    await shot(page, 'grand');
+    noErrors(page);
+  },
+
   async budget() {
     const page = await openPage('/?s=hero', { reduced: true });
     // station order comes from main.js: the 3D renderer reorders the sections in the page
@@ -245,16 +330,22 @@ const CHECKS = {
     const page = await openPage('/');
     const r = await page.evaluate(() => {
       const cs = getComputedStyle(document.getElementById('gate'));
+      const { scene, gate } = window.__invite;
       return {
-        phase: window.__invite.state.phase, opened: window.__invite.gate?.opened,
+        phase: window.__invite.state.phase, opened: gate?.opened,
         sx: parseFloat(cs.getPropertyValue('--sx')), sy: parseFloat(cs.getPropertyValue('--sy')), sr: parseFloat(cs.getPropertyValue('--sr')),
+        rope: !!scene.getObjectByName('pull rope'), medallion: !!scene.getObjectByName('medallion'), hem: gate?.hemY?.(),
       };
     });
     expect(r.phase === 'sealed', `phase is ${r.phase}`);
     expect(r.opened === false, `gate.opened is ${r.opened}`);
+    // the curtain hangs to the floor, and a gold rope with a tassel hangs ready to raise it
+    expect(r.rope, 'no pull rope');
+    expect(!r.medallion, 'the Bismillah medallion is still on the curtain');
+    expect(typeof r.hem === 'number' && r.hem <= 0.35, `the curtain's hem is at ${r.hem} m, not down by the floor`);
     const v = page.view;
-    expect(r.sx > 0 && r.sx < v.width && r.sy > 0 && r.sy < v.height, `medallion hint at ${r.sx},${r.sy} is off screen`);
-    expect(r.sr >= 14, `medallion is only ${r.sr}px across its radius`);
+    expect(r.sx > 0 && r.sx < v.width && r.sy > 0 && r.sy < v.height, `the rope's hint at ${r.sx},${r.sy} is off screen`);
+    expect(r.sr >= 14, `the tassel is only ${r.sr}px across its radius`);
     await sleep(1000);
     await shot(page, 'gate');
     noErrors(page);
@@ -270,6 +361,9 @@ const CHECKS = {
     }
     // headless Chrome draws 2–3 frames a second here, and screenshots slow it further, so allow plenty of time
     await page.waitForFunction(() => window.__invite.state.phase === 'journey' && window.__invite.gate.opened, { timeout: 90000, polling: 200 });
+    // the curtain has risen into its swags, well clear of the camera's way through the arch
+    const hem = await page.evaluate(() => window.__invite.gate.hemY());
+    expect(hem >= 4.8, `the curtain's hem is only ${hem.toFixed(2)} m up after opening`);
     await sleep(2500);
     await shot(page, 'opening-4');
     noErrors(page);

@@ -464,8 +464,9 @@ export function buildGarden({ scene, mats, quality, stations }) {
     group,
     flowers,
     update(t, dt, camera) {
-      // nothing of the garden shows until the French doors begin to open
-      group.visible = camera.position.z < LAYOUT.doors.z + 10;
+      // nothing of the garden is drawn until the camera is up the stage and the French doors are opening; from the
+      // welcome it would only be drawn behind the hall's back wall
+      group.visible = camera.position.z < LAYOUT.doors.z + 6;
     },
   };
 }
