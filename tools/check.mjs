@@ -160,6 +160,44 @@ const CHECKS = {
     console.log(list.length ? `  still to fill in:\n    ${list.join('\n    ')}` : '  no placeholders left');
   },
 
+  async flora() {
+    const page = await openPage('/?flat');
+    const r = await page.evaluate(async () => {
+      const THREE = await import('three');
+      const F = await import('/js/flora.js');
+      const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight('#ffffff', '#887766', 2));
+      const field = new F.FlowerField({ scene, quality: 'low', maxRoses: 400, maxLeaves: 400 });
+      for (let i = 0; i < 3; i++) {
+        field.addBouquet(new THREE.Vector3(i - 1, 0.5, 0), { radius: 0.3, count: 30, palette: [F.PALETTE.blush, F.PALETTE.peach], seed: i + 1 });
+      }
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2, 1.5, 0), new THREE.Vector3(0, 2.2, 0), new THREE.Vector3(2, 1.5, 0)]);
+      field.addGarland(curve, { count: 40, thickness: 0.2, palette: [F.PALETTE.ivory, F.PALETTE.apricot], seed: 9 });
+      field.finish();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+      cam.position.set(0, 1.2, 6); cam.lookAt(0, 1.2, 0);
+      renderer.render(scene, cam);
+      const out = {
+        low: tri(F.roseGeometry('low')), high: tri(F.roseGeometry('high')), leaf: tri(F.leafGeometry()),
+        calls: renderer.info.render.calls, roses: field.roseMesh.count, leaves: field.leafMesh.count,
+      };
+      renderer.dispose();
+      return out;
+    });
+    console.log(`  rose triangles low ${r.low}, high ${r.high}; leaf ${r.leaf}; ${r.roses} roses, ${r.leaves} leaves in ${r.calls} draw calls`);
+    expect(r.low <= 140, `low rose has ${r.low} triangles`);
+    expect(r.high <= 360, `high rose has ${r.high} triangles`);
+    expect(r.leaf <= 16, `leaf has ${r.leaf} triangles`);
+    expect(r.roses === 3 * 30 + 40, `${r.roses} roses placed, expected 130`);
+    expect(r.leaves > 0, 'no leaves placed');
+    expect(r.calls === 2, `${r.calls} draw calls`);
+    noErrors(page);
+  },
+
   async flat() {
     const page = await openPage('/?flat');
     const heights = await page.evaluate(() => [...document.querySelectorAll('.station')].map((s) => s.offsetHeight));
