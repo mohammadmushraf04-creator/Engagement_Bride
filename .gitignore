@@ -3,3 +3,6 @@ node_modules/
 Thumbs.db
 *.log
 .claude/
+
+tools/node_modules/
+tools/shots/

@@ -1,0 +1,196 @@
+// Headless-Chrome checks for the invitation.
+//   node check.mjs [check names...] [--desktop] [--viewport=WxH]
+// Serves the site from the folder above this one, drives the installed Chrome (WebGL through SwiftShader), and
+// prints PASS / FAIL per check. Screenshots go to tools/shots/<W>x<H>/. Exit code 1 if anything fails.
+// YouTube and Google Maps are blocked, as some in-app browsers do, so nothing may depend on them.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const argv = process.argv.slice(2);
+const wanted = argv.filter((a) => !a.startsWith('--'));
+const flag = (name) => argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+
+export const PHONE = { width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+export const DESKTOP = { width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+export function viewport(w, h) {
+  const touch = w < 900 || h > w;
+  return { width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch };
+}
+let VIEW = flag('desktop') ? DESKTOP : PHONE;
+if (flag('viewport')) {
+  const [w, h] = flag('viewport').split('=')[1].split('x').map(Number);
+  VIEW = viewport(w, h);
+}
+
+/* ---------------- static server ---------------- */
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2',
+};
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  let file = path.join(ROOT, decodeURIComponent(url.pathname));
+  if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (!fs.existsSync(file)) { res.writeHead(404).end('not found'); return; }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+/* ---------------- browser helpers ---------------- */
+
+const BLOCK = /youtube\.com|youtube-nocookie\.com|ytimg\.com|google\.com\/maps|maps\.google\.com|maps\.gstatic\.com/;
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run'],
+});
+const pages = [];
+
+export async function newPage({ view = VIEW, reduced = false } = {}) {
+  const page = await browser.newPage();
+  pages.push(page);
+  page.view = view;
+  await page.setViewport(view);
+  if (reduced) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.setRequestInterception(true);
+  page.on('request', (r) => (BLOCK.test(r.url()) ? r.abort('blockedbyclient') : r.continue()));
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => {
+    // failed loads are reported through 'response' below, so blocked third parties don't count as errors
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push(`console: ${m.text()}`);
+  });
+  page.on('response', (r) => {
+    if (r.url().startsWith(BASE) && r.status() >= 400) page.errors.push(`HTTP ${r.status()} ${r.url().slice(BASE.length)}`);
+  });
+  return page;
+}
+
+// Load a page and wait until the loader has gone.
+export async function openPage(query = '/', opts = {}) {
+  const page = await newPage(opts);
+  await page.goto(BASE + query, { waitUntil: 'load', timeout: 60000 });
+  await page.waitForFunction(() => !document.body.classList.contains('is-loading'), { timeout: 180000, polling: 250 });
+  return page;
+}
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const frames = (page, n = 2) => page.evaluate((n) => new Promise((r) => {
+  const f = () => (--n > 0 ? requestAnimationFrame(f) : r());
+  requestAnimationFrame(f);
+}), n);
+
+// Move to station i and wait until the camera has settled there.
+export async function arrive(page, i) {
+  await page.waitForFunction(() => window.__invite?.state.phase === 'journey', { timeout: 60000, polling: 200 });
+  await page.evaluate((i) => window.__invite.goTo(i), i);
+  await page.waitForFunction((i) => {
+    const s = window.__invite.state;
+    return s.p === s.target && s.target === 1 + 2 * i;
+  }, { timeout: 120000, polling: 100 }, i);
+  await frames(page, 3);
+}
+
+// Draw calls and triangles of the last WebGL frame.
+export async function budget(page) {
+  await frames(page, 2);
+  return page.evaluate(() => {
+    const r = window.__invite.renderer.info.render;
+    return { calls: r.calls, triangles: r.triangles };
+  });
+}
+
+export async function shot(page, name) {
+  const dir = path.join(ROOT, 'tools', 'shots', `${page.view.width}x${page.view.height}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name}.png`);
+  await page.screenshot({ path: file });
+  return file;
+}
+
+export function expect(cond, msg) { if (!cond) throw new Error(msg); }
+const noErrors = (page) => expect(page.errors.length === 0, page.errors.slice(0, 4).join(' | '));
+
+/* ---------------- checks ---------------- */
+
+const CHECKS = {
+  async 'no-errors'() {
+    const page = await openPage('/');
+    await sleep(2000);
+    noErrors(page);
+  },
+
+  async wording() {
+    const page = await openPage('/?flat');
+    const r = await page.evaluate(async () => ({
+      title: document.title,
+      og: document.querySelector('meta[property="og:title"]')?.content,
+      hero: [...document.querySelectorAll('.hero-names > span')].map((s) => s.textContent.trim()),
+      persons: [...document.querySelectorAll('.st-invite .person')].map((s) => s.textContent.trim()),
+      parents: [...document.querySelectorAll('.st-invite .parents:not(.memory-names)')].map((s) => s.textContent.trim()),
+      html: document.documentElement.outerHTML,
+      cards: await (await fetch('/js/cards.js')).text(),
+    }));
+    const want = 'Mehfil-e-Mangni of Rumaisa Ali';
+    expect(r.title === want, `title is "${r.title}"`);
+    expect(r.og === want, `og:title is "${r.og}"`);
+    expect(JSON.stringify(r.hero) === JSON.stringify(['Rumaisa Ali', '&', 'Mohammed Owaisuddin']), `welcome names ${JSON.stringify(r.hero)}`);
+    expect(JSON.stringify(r.persons) === JSON.stringify(['Rumaisa Ali', 'Mohammed Owaisuddin']), `card names ${JSON.stringify(r.persons)}`);
+    expect(r.parents[0]?.includes('Daughter of Mr. & Mrs. Mohammed Asif Ali'), `first parents line "${r.parents[0]}"`);
+    expect(r.parents.at(-1)?.includes('Son of Mr. & Mrs. Mohammed Nazeeruddin'), `last parents line "${r.parents.at(-1)}"`);
+    for (const bad of ['Danishuddin', 'Ruknuddin', '86886', 'of Mohammed Owaisuddin']) {
+      expect(!r.html.includes(bad), `page still says "${bad}"`);
+      expect(!r.cards.includes(bad), `js/cards.js still says "${bad}"`);
+    }
+  },
+
+  async placeholders() {
+    const page = await openPage('/?flat');
+    const list = await page.evaluate(() => [...document.querySelectorAll('[data-todo]')]
+      .map((el) => `${el.dataset.todo}: "${el.textContent.replace(/\s+/g, ' ').trim()}"`));
+    console.log(list.length ? `  still to fill in:\n    ${list.join('\n    ')}` : '  no placeholders left');
+  },
+
+  async flat() {
+    const page = await openPage('/?flat');
+    const heights = await page.evaluate(() => [...document.querySelectorAll('.station')].map((s) => s.offsetHeight));
+    expect(await page.evaluate(() => document.body.classList.contains('flat')), 'body is not .flat');
+    expect(heights.length === 7 && heights.every((h) => h > 0), `station heights ${heights}`);
+    await page.click('#open-btn');
+    await sleep(300);
+    expect(await page.evaluate(() => document.body.classList.contains('opened')), 'tapping the gate did not open it');
+    await shot(page, 'flat');
+    noErrors(page);
+  },
+};
+
+/* ---------------- runner ---------------- */
+
+const names = wanted.length ? wanted : Object.keys(CHECKS);
+let failed = 0;
+console.log(`viewport ${VIEW.width}x${VIEW.height}${VIEW.hasTouch ? ' touch' : ''}`);
+for (const name of names) {
+  const t0 = Date.now();
+  try {
+    if (!CHECKS[name]) throw new Error('no such check');
+    await CHECKS[name]();
+    console.log(`PASS ${name} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL ${name}: ${e.message.split('\n')[0]}`);
+  }
+  for (const p of pages.splice(0)) await p.close().catch(() => {});
+}
+await browser.close();
+server.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

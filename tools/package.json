@@ -1,0 +1,8 @@
+{
+  "name": "invitation-checks",
+  "private": true,
+  "type": "module",
+  "description": "Headless-Chrome checks for the invitation site. Not part of the live site.",
+  "scripts": { "check": "node check.mjs" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}
