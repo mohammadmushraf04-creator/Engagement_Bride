@@ -297,6 +297,48 @@ const CHECKS = {
     noErrors(page);
   },
 
+  async passage() {
+    const page = await openPage('/?s=hero');
+    // the route itself, sampled finely: through the doorway, between the chairs, never through a wall
+    const r = await page.evaluate(async () => {
+      const { LAYOUT } = await import('/js/layout.js');
+      const pts = [];
+      for (let p = 1; p <= 3.0001; p += 0.002) pts.push(window.__invite.pathAt(p).toArray());
+      return { pts, doors: LAYOUT.doors, room: LAYOUT.room };
+    });
+    const bad = [];
+    for (const [x, y, z] of r.pts) {
+      if (Math.abs(z - r.doors.z) < 0.5 && (Math.abs(x) > 1.0 || y < 0.5 || y > r.doors.springY + 0.6)) bad.push(`doorway ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
+      if (z > r.doors.z && z < 0 && (Math.abs(x) > r.room.halfW - 0.5 || y > r.room.height - 0.5 || y < 0.5)) bad.push(`room wall ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
+      if (z > -6.1 && z < -4.9 && Math.abs(x) > 0.3 && y < 2.0) bad.push(`chairs ${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`);
+    }
+    expect(r.pts.some(([, , z]) => z < r.doors.z - 1), 'the route never goes out through the doors');
+    const clouds = await page.evaluate(() => window.__invite.world.clouds?.puffs ?? 0);
+    expect(clouds >= 100, `only ${clouds} cloud puffs in the sky`);
+    expect(!bad.length, `route clips: ${bad.slice(0, 3).join('; ')}`);
+    // then fly it for real, stopping on the way for pictures
+    for (const [k, p] of [[1, 1.45], [2, 1.75], [3, 2.1], [4, 2.5]]) {
+      await page.evaluate((p) => { window.__invite.state.target = p; }, p);
+      await page.waitForFunction((p) => window.__invite.state.p === p, { timeout: 120000, polling: 100 }, p);
+      await frames(page, 2);
+      await shot(page, `passage-${k}`);
+    }
+    await arrive(page, 1);
+    const door = await page.evaluate(() => window.__invite.world.room.doorOpen);
+    expect(door === 1, `doors not fully open after passing through, doorOpen = ${door}`);
+    noErrors(page);
+  },
+
+  async 'passage-back'() {
+    const page = await openPage('/?s=invite');
+    await arrive(page, 0);
+    const door = await page.evaluate(() => window.__invite.world.room.doorOpen);
+    expect(door === 0, `doors still open back at the welcome, doorOpen = ${door}`);
+    await sleep(2500);
+    await shot(page, 'passage-back');
+    noErrors(page);
+  },
+
   async flat() {
     const page = await openPage('/?flat');
     const heights = await page.evaluate(() => [...document.querySelectorAll('.station')].map((s) => s.offsetHeight));

@@ -5,6 +5,7 @@ import * as T from './textures.js';
 import { LAYOUT } from './layout.js';
 import { FlowerField } from './flora.js';
 import { buildRoom } from './room.js';
+import { buildClouds } from './clouds.js';
 
 export { LAYOUT };
 
@@ -104,6 +105,8 @@ export function buildWorld({ scene, renderer, quality }) {
   const flowers = new FlowerField({ scene, quality, maxRoses: high ? 3200 : 2000, maxLeaves: high ? 2000 : 1300 });
   const room = buildRoom({ scene, mats, flowers, quality });
   updaters.push((t, dt, camera) => room.update(t, dt, camera));
+  const clouds = buildClouds({ scene, quality });
+  updaters.push((t, dt, camera) => clouds.update(t, dt, camera));
   flowers.finish();
 
   /* drifting petals and gold dust around the camera */
@@ -222,6 +225,7 @@ export function buildWorld({ scene, renderer, quality }) {
     mats,
     flowers,
     room,
+    clouds,
     burst,
     update(t, dt, camera) { for (const u of updaters) u(t, dt, camera); },
   };

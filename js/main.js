@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSS3DRenderer } from 'three/addons/CSS3DRenderer.js';
-import { buildWorld } from './world.js';
+import { buildWorld, LAYOUT } from './world.js';
 import { Drapes, OPENING } from './drapes.js';
 import { launchFireworks } from './fireworks.js';
 import { initCardBehaviours, placeCards, loadMap } from './cards.js';
@@ -24,9 +24,9 @@ function placeStart(camera) {
   START.set(0, 3.0, Math.max(4.6 / tanV, 4.3 / (tanV * camera.aspect)));
 }
 const STATIONS = [
-  { key: 'hero', pos: [0, 3.35, -2.6], yaw: 0, dist: 8.2, camDy: -1.2, fill: 0.84, fillH: 0.5, maxW: 3.4 },
+  { key: 'hero', pos: [0, 3.35, -2.6], yaw: 0, dist: 8.2, camDy: -1.2, fill: 0.84, fillH: 0.5, maxW: 3.4, via: LAYOUT.passage },
+  { key: 'invite', pos: [0, 2.45, -48], yaw: 0, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6 },
   // the rest stand where the groom's did until the garden is built
-  { key: 'invite', pos: [-5.42, 2.95, -20.8], yaw: Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
   { key: 'date', pos: [0, 2.6, -44], yaw: 0, dist: 4.3, fill: 0.88, fillH: 0.8, maxW: 3.0, after: { x: 0, dy: 1.7 } },
   { key: 'countdown', pos: [-5.42, 3.0, -56], yaw: Math.PI / 2, dist: 4.3, fill: 0.88, fillH: 0.6, maxW: 2.6, chains: true },
   { key: 'venue', pos: [5.42, 2.95, -69.2], yaw: -Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
@@ -100,16 +100,25 @@ async function start() {
   const world = buildWorld({ scene, renderer, quality });
 
   /* camera path through every station; rebuilt when the screen changes shape, since the gate view depends on it */
-  let camCurve, lookCurve, N;
+  // The journey runs on p: the gate at 0, station i at 1 + 2i, the way between two stations at the even number in
+  // between. `knots` maps each whole p to its control point on the curve, so a leg with extra waypoints (`via`) takes
+  // its share of the curve without shifting the stations after it.
+  let camCurve, lookCurve, N, knots;
   function buildPath() {
   placeStart(camera);
   const cams = [START.clone()], looks = [START_LOOK.clone()];
+  knots = [0];
   STATIONS.forEach((s, i) => {
     const anchor = new THREE.Vector3(...s.pos);
     const facing = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
     const cam = anchor.clone().addScaledVector(facing, s.dist);
     cam.y += s.camDy || 0;
-    if (i > 0) {
+    const via = i > 0 && STATIONS[i - 1].via;
+    if (via) {
+      const from = cams.length - 1;
+      for (const v of via) { cams.push(new THREE.Vector3(...v.cam)); looks.push(new THREE.Vector3(...v.look)); }
+      knots.push(from + (via.length + 1) / 2);
+    } else if (i > 0) {
       const prev = cams[cams.length - 1];
       const before = STATIONS[i - 1].after;
       const w = prev.clone().lerp(cam, 0.5);
@@ -117,14 +126,23 @@ async function start() {
       w.y = Math.max(prev.y, cam.y) + 0.45 + (before ? before.dy : 0);
       cams.push(w);
       looks.push(new THREE.Vector3(w.x * 0.4, 2.7, w.z - 18));
+      knots.push(cams.length - 1);
     }
     cams.push(cam);
     looks.push(anchor);
+    knots.push(cams.length - 1);
   });
   camCurve = new THREE.CatmullRomCurve3(cams, false, 'centripetal');
   lookCurve = new THREE.CatmullRomCurve3(looks, false, 'centripetal');
   N = cams.length;
   }
+  // where on the curve (0..1) the journey stands at p
+  const curveU = (p) => {
+    const j = Math.max(0, Math.min(knots.length - 2, Math.floor(p)));
+    const c = knots[j] + (knots[j + 1] - knots[j]) * Math.max(0, Math.min(1, p - j));
+    return c / (N - 1);
+  };
+  const pathAt = (p) => camCurve.getPoint(curveU(p));
   buildPath();
 
   const cards = placeCards({ scene, stations: STATIONS, goldMaterial: world.mats.gold });
@@ -367,7 +385,7 @@ async function start() {
     }
 
     pointerSmooth.lerp(pointer, 1 - Math.exp(-dt * 3));
-    const u = Math.max(0, Math.min(1, state.p / (N - 1)));
+    const u = curveU(state.p);
     camCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, lookAt);
     if (state.phase !== 'sealed') {
@@ -441,7 +459,7 @@ async function start() {
   await warmUp();
   if (params.has('open') && jump < 0) setTimeout(openDrapes, 600);
 
-  window.__invite = { state, goTo, camera, scene, renderer, world, gate, stations: STATIONS };
+  window.__invite = { state, goTo, camera, scene, renderer, world, gate, stations: STATIONS, pathAt };
 }
 
 start().catch((err) => {
