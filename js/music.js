@@ -35,7 +35,7 @@ function onStateChange(e) {
   m.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
 }
 
-// Start loading YouTube early so the song is ready by the time the envelope is opened.
+// Start loading YouTube early so the song is ready by the time the drapes are opened.
 export function initMusic() {
   $('#music').addEventListener('click', () => {
     if (player?.getPlayerState?.() === window.YT?.PlayerState.PLAYING) { wanted = false; paused = true; player.pauseVideo(); }
@@ -57,7 +57,7 @@ export function playMusic() {
   player?.playVideo?.();
 }
 
-// Show the music button without starting anything, e.g. after a deep link that skipped the envelope.
+// Show the music button without starting anything, e.g. after a deep link that skipped the drapes.
 export function offerMusic() {
   if ($('#song')) $('#music').hidden = false;
 }

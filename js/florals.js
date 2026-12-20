@@ -185,7 +185,7 @@ function tossItem(kind, seed) {
   return `<svg viewBox="-50 -50 100 100"><defs>${defs.join('')}</defs>${g}</svg>`;
 }
 
-/** Throw a shower of flowers and petals out from the middle of the screen, as when the envelope opens. */
+/** Throw a shower of flowers and petals out from the middle of the screen, as when the drapes open. */
 export function throwFlowers(count = 34) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');

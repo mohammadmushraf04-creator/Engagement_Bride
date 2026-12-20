@@ -80,6 +80,7 @@ export async function openPage(query = '/', opts = {}) {
   const page = await newPage(opts);
   await page.goto(BASE + query, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(() => !document.body.classList.contains('is-loading'), { timeout: 180000, polling: 250 });
+  await page.waitForFunction(() => window.__invite || document.body.classList.contains('flat'), { timeout: 60000, polling: 200 });
   return page;
 }
 
@@ -116,6 +117,9 @@ export async function shot(page, name) {
   await page.screenshot({ path: file });
   return file;
 }
+
+// Tap on touch screens, click elsewhere: an emulated phone does not turn mouse clicks into taps.
+export const press = (page, sel) => (page.view.hasTouch ? page.tap(sel) : page.click(sel));
 
 export function expect(cond, msg) { if (!cond) throw new Error(msg); }
 const noErrors = (page) => expect(page.errors.length === 0, page.errors.slice(0, 4).join(' | '));
@@ -223,12 +227,82 @@ const CHECKS = {
     noErrors(page);
   },
 
+  async gate() {
+    const page = await openPage('/');
+    const r = await page.evaluate(() => {
+      const cs = getComputedStyle(document.getElementById('gate'));
+      return {
+        phase: window.__invite.state.phase, opened: window.__invite.gate?.opened,
+        sx: parseFloat(cs.getPropertyValue('--sx')), sy: parseFloat(cs.getPropertyValue('--sy')), sr: parseFloat(cs.getPropertyValue('--sr')),
+      };
+    });
+    expect(r.phase === 'sealed', `phase is ${r.phase}`);
+    expect(r.opened === false, `gate.opened is ${r.opened}`);
+    const v = page.view;
+    expect(r.sx > 0 && r.sx < v.width && r.sy > 0 && r.sy < v.height, `medallion hint at ${r.sx},${r.sy} is off screen`);
+    expect(r.sr >= 14, `medallion is only ${r.sr}px across its radius`);
+    await sleep(1000);
+    await shot(page, 'gate');
+    noErrors(page);
+  },
+
+  async opening() {
+    const page = await openPage('/');
+    await press(page, '#open-btn');
+    const t0 = Date.now();
+    for (const [ms, name] of [[500, 'opening-1'], [1500, 'opening-2'], [3000, 'opening-3']]) {
+      await sleep(Math.max(0, ms - (Date.now() - t0)));
+      await shot(page, name);
+    }
+    // headless Chrome draws 2–3 frames a second here, and screenshots slow it further, so allow plenty of time
+    await page.waitForFunction(() => window.__invite.state.phase === 'journey' && window.__invite.gate.opened, { timeout: 90000, polling: 200 });
+    await sleep(2500);
+    await shot(page, 'opening-4');
+    noErrors(page);
+  },
+
+  async 'double-open'() {
+    const page = await openPage('/');
+    await page.evaluate(() => {
+      window.__openings = 0;
+      let was = false;
+      new MutationObserver(() => {
+        const now = document.body.classList.contains('opening');
+        if (now && !was) window.__openings++;
+        was = now;
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    });
+    await press(page, '#open-btn');
+    await sleep(100);
+    await page.evaluate(() => document.getElementById('open-btn').click());
+    await page.evaluate(() => dispatchEvent(new WheelEvent('wheel', { deltaY: 120, cancelable: true })));
+    await page.waitForFunction(() => window.__invite.state.phase === 'journey', { timeout: 90000, polling: 100 });
+    await sleep(1500);
+    const r = await page.evaluate(() => ({ n: window.__openings, target: window.__invite.state.target }));
+    expect(r.n === 1, `the opening ran ${r.n} times`);
+    expect(r.target === 1, `the extra input moved the camera on to target ${r.target}`);
+    noErrors(page);
+  },
+
+  async replay() {
+    const page = await openPage('/?s=final', { reduced: true });
+    await sleep(500);
+    await Promise.all([
+      page.waitForNavigation({ timeout: 60000 }),
+      page.evaluate(() => document.getElementById('replay-btn').click()),
+    ]);
+    await page.waitForFunction(() => !document.body.classList.contains('is-loading') && window.__invite, { timeout: 180000, polling: 250 });
+    const phase = await page.evaluate(() => window.__invite.state.phase);
+    expect(phase === 'sealed', `after "Start again" the phase is ${phase}`);
+    noErrors(page);
+  },
+
   async flat() {
     const page = await openPage('/?flat');
     const heights = await page.evaluate(() => [...document.querySelectorAll('.station')].map((s) => s.offsetHeight));
     expect(await page.evaluate(() => document.body.classList.contains('flat')), 'body is not .flat');
     expect(heights.length === 7 && heights.every((h) => h > 0), `station heights ${heights}`);
-    await page.click('#open-btn');
+    await press(page, '#open-btn');
     await sleep(300);
     expect(await page.evaluate(() => document.body.classList.contains('opened')), 'tapping the gate did not open it');
     await shot(page, 'flat');

@@ -336,7 +336,7 @@ export function buildRoom({ scene, mats, flowers, quality }) {
     group,
     doors,
     garlandCurve,
-    drapeFrame: { left: -A.halfW, right: A.halfW, top: 6.3, bottom: S.h, z: -0.62 },
+    drapeFrame: { left: -A.halfW, right: A.halfW, top: 7.35, bottom: S.h, z: -0.62 }, // the rod hides behind the arch's crown
     get doorOpen() { return doorOpen; },
     update(t, dt, camera) {
       // the doors open as the guest walks up to them, and close again if they turn back

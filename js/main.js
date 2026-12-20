@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CSS3DRenderer } from 'three/addons/CSS3DRenderer.js';
 import { buildWorld } from './world.js';
-import { Envelope, OPENING } from './envelope.js';
+import { Drapes, OPENING } from './drapes.js';
 import { launchFireworks } from './fireworks.js';
 import { initCardBehaviours, placeCards, loadMap } from './cards.js';
 import { initMusic, playMusic, offerMusic, musicPaused } from './music.js';
@@ -129,7 +129,7 @@ async function start() {
 
   const cards = placeCards({ scene, stations: STATIONS, goldMaterial: world.mats.gold });
   const VENUE = STATIONS.findIndex((s) => s.key === 'venue');
-  const envelope = new Envelope({ scene, world, quality });
+  const gate = new Drapes({ scene, world, quality });
 
   const state = { phase: 'sealed', p: 0, target: 0, touched: false };
   let warming = true;
@@ -203,41 +203,37 @@ async function start() {
     buildPath();
     behaviours.redrawArch();
     cards.layout(camera);
-    if (state.phase === 'sealed') {
-      envelope.layout(camera, START);
-      placeGateHint();
-    }
+    if (state.phase === 'sealed') placeGateHint();
   }
   function placeGateHint() {
     camera.position.copy(START);
     camera.lookAt(START_LOOK);
     camera.updateMatrixWorld();
-    envelope.group.updateMatrixWorld(true);
-    const s = envelope.sealScreen(camera);
+    const s = gate.medallionScreen(camera);
     if (!s) return;
-    const gate = $('#gate');
-    gate.style.setProperty('--sx', `${s.x}px`);
-    gate.style.setProperty('--sy', `${s.y}px`);
-    gate.style.setProperty('--sr', `${s.r}px`);
+    const hint = $('#gate');
+    hint.style.setProperty('--sx', `${s.x}px`);
+    hint.style.setProperty('--sy', `${s.y}px`);
+    hint.style.setProperty('--sr', `${s.r}px`);
   }
 
   /* opening */
-  function openEnvelope() {
+  function openDrapes() {
     if (state.phase !== 'sealed' || warming) return;
     state.phase = 'opening';
     body.classList.add('opening');
     playMusic();
-    const tl = envelope.open({ reduced });
+    const tl = gate.open({ reduced });
     const fly = { p: 0 };
     tl.to(fly, {
       p: stationIndex(0), duration: reduced ? 0.8 : 3.2, ease: 'power2.inOut',
       onUpdate: () => { state.p = state.target = fly.p; },
     }, reduced ? 0.6 : OPENING.fly);
-    if (!reduced) tl.to(renderer, { toneMappingExposure: 1.22, duration: 0.8, yoyo: true, repeat: 1, ease: 'sine.inOut' }, OPENING.light + 0.5);
-    tl.call(throwFlowers, null, reduced ? 0.6 : OPENING.light + 1.6);
+    if (!reduced) tl.to(renderer, { toneMappingExposure: 1.18, duration: 0.7, yoyo: true, repeat: 1, ease: 'sine.inOut' }, OPENING.part);
+    tl.call(throwFlowers, null, reduced ? 0.6 : OPENING.petals + 0.3);
     tl.call(() => {
       state.phase = 'journey';
-      envelope.dispose();
+      gate.dispose();
       body.classList.remove('opening');
       body.classList.add('opened');
       $('#gate').hidden = true;
@@ -250,7 +246,7 @@ async function start() {
       beads[0].blur();
     });
   }
-  $('#open-btn').addEventListener('click', openEnvelope);
+  $('#open-btn').addEventListener('click', openDrapes);
   $('#next-btn').addEventListener('click', () => step(1));
 
 
@@ -276,7 +272,7 @@ async function start() {
     e.preventDefault();
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
     const dy = e.deltaY * unit;
-    if (state.phase === 'sealed') { if (dy > 20) openEnvelope(); return; }
+    if (state.phase === 'sealed') { if (dy > 20) openDrapes(); return; }
     const now = performance.now(), mag = Math.abs(dy);
     // nothing counts until the camera has arrived at the station it is heading for
     if (Math.abs(state.target - state.p) > 0.3) { wheel.armed = false; wheel.last = now; wheel.prev = mag; return; }
@@ -303,7 +299,7 @@ async function start() {
     if (!drag) return;
     drag.dy = drag.y0 - e.touches[0].clientY;
     if (state.phase === 'sealed') {
-      if (drag.dy > 40) { drag = null; openEnvelope(); }
+      if (drag.dy > 40) { drag = null; openDrapes(); }
       return;
     }
     if (state.phase !== 'journey' || reduced) return;
@@ -384,7 +380,7 @@ async function start() {
     camera.position.copy(camPos);
     camera.lookAt(lookAt);
 
-    if (state.phase !== 'journey' && envelope.seal !== undefined) envelope.update(t, dt, pointerSmooth);
+    gate.update(t, dt, pointerSmooth);
     world.update(t, dt, camera);
     cards.update(state.p, camera);
 
@@ -429,11 +425,11 @@ async function start() {
   }
 
   layout();
-  // deep link straight to a station, e.g. ?s=venue (skips the envelope)
+  // deep link straight to a station, e.g. ?s=venue (skips the drapes)
   const jump = STATIONS.findIndex((s) => s.key === params.get('s'));
   if (jump >= 0) {
     state.phase = 'journey';
-    envelope.dispose();
+    gate.dispose();
     $('#gate').hidden = true;
     $('#beads').hidden = false;
     body.classList.add('opened');
@@ -443,9 +439,9 @@ async function start() {
   }
   renderer.setAnimationLoop(frame);
   await warmUp();
-  if (params.has('open') && jump < 0) setTimeout(openEnvelope, 600);
+  if (params.has('open') && jump < 0) setTimeout(openDrapes, 600);
 
-  window.__invite = { state, goTo, camera, scene, renderer, world, stations: STATIONS };
+  window.__invite = { state, goTo, camera, scene, renderer, world, gate, stations: STATIONS };
 }
 
 start().catch((err) => {
