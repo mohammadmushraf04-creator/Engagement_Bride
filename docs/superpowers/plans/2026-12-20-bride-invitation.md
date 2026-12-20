@@ -274,8 +274,58 @@
 - [ ] **Step 4: Run the full suite: `node tools/check.mjs` and `node tools/check.mjs --desktop`.** Expected: everything passes. `placeholders` lists `memory`, `compliments` and `phone`.
 - [ ] **Step 5: Commit:** `Celebration, preview image, README`.
 
+### Task 9: A grand, realistic arch room with royal chairs (spec amendment)
+
+Run Task 9 and Task 10 before Task 8, because Task 8's preview image is taken from the new look.
+
+**Files:**
+- Create: `js/throne.js` (the royal chair)
+- Create: `js/chandelier.js` (crystal chandeliers)
+- Modify: `js/textures.js` (marble, panelled wall, coffered ceiling, tufted velvet)
+- Modify: `js/room.js` (marble floor, panelled walls, pilasters, coffered ceiling, chandeliers, thrones, flower backdrop and sign mount above the chairs, fuller flowers, contact shadows, window light)
+- Modify: `js/drapes.js` (deeper folds, satin sheen, gold tie-backs)
+- Modify: `tools/check.mjs` (`grand`)
+
+**Interfaces:**
+- Produces: `buildThrone({ quality }) → THREE.Group` named `throne`, about 1.75 m tall.
+- Produces: `buildChandelier({ quality, tiers }) → THREE.Group` named `chandelier`.
+- Produces: `room.signFrame = { pos: [x, y, z], maxW }`, the place on the flower backdrop where the welcome sign hangs. Task 10 puts the hero station there.
+
+- [ ] **Step 1: Write `grand`.** At `?s=hero`:
+  - the scene has 2 objects named `throne`, each at least 1.6 m tall, and at least 2 named `chandelier`
+  - there is an object named `marble floor`
+  - the screenshot `grand.png` is taken after the blooms
+  - the budget at the hero station is still ≤ 40 calls and ≤ 300k triangles
+- [ ] **Step 2: Run it.** Expected: FAIL (no thrones yet).
+- [ ] **Step 3: Build the thrones, chandeliers, marble, panelling, ceiling, backdrop and drapes.**
+- [ ] **Step 4: Run `grand budget gate opening passage passage-back no-errors`, on the phone and with `--desktop`.** Expected: PASS. Look at `gate.png`, `opening-*.png`, `grand.png` and `station-hero.png`: the room should read as a real, grand hall.
+- [ ] **Step 5: Commit:** `A grand arch room with royal chairs`.
+
+### Task 10: Rose-garden vellum cards and controls (spec amendment)
+
+**Files:**
+- Create: `js/vellum.js` (paints the watercolour corner roses and the paper grain once into canvases and exposes them as CSS custom properties)
+- Modify: `index.html` (card markup, welcome sign, vine navigation, music button, next button, loader)
+- Modify: `css/style.css` (the new look: palette variables, vellum cards, buttons, vine and rosebuds, loader, gate hint)
+- Modify: `js/main.js` (hero station on `room.signFrame`; the rosebud navigation; remove the flower toss and butterflies)
+- Modify: `js/florals.js` (removed; the flower toss becomes a 3D petal shower from `world.burst`)
+- Modify: `js/cards.js` (scratch-foil colours: rose gold, not gold)
+- Modify: `tools/check.mjs` (`look`)
+
+**Interfaces:**
+- Consumes: `room.signFrame` (Task 9).
+- Produces: CSS custom properties `--rose-ink: #5C1F2E`, `--rose-gold: #B76E79`, `--vellum: #FDF1EE`, `--sage: #7E9471`. Every card uses them.
+
+- [ ] **Step 1: Write `look`.** At every station, the card's text colours and its background must not use the groom's gold-brown inks (`#8B6A2E`, `#7A5A24`, `#6E5B45`, `#4B3A28`). The contrast of body text against the card's background must be at least 4.5:1, and headings at least 3:1. Each card has the painted corner roses (a computed `background-image` containing `url(`). The navigation buttons draw rosebuds. `.hero-veil` and `.butterfly` no longer exist.
+- [ ] **Step 2: Run it.** Expected: FAIL.
+- [ ] **Step 3: Build the vellum look.**
+- [ ] **Step 4: Run `look journey fit wording placeholders flat no-errors`, on the phone and with `--desktop`.** Expected: PASS. Look at every station screenshot: nothing should look like the groom's site.
+- [ ] **Step 5: Commit:** `Rose-garden vellum cards and controls`.
+
 ## After the plan (needs the user)
 
 - Fill in the song, the compliments and the memory line when the family sends them.
 - Choose the link (new domain or free Vercel link), replace `https://SITE_URL/`, create the GitHub repository and Vercel project, and deploy. Each of these goes outside this machine, so ask before doing it.
 - The user checks the site on a real phone, including from WhatsApp.
+                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                                    6

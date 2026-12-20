@@ -1,5 +1,5 @@
-// Roses and leaves in 3D, made in code. Every rose in the scene is one instance of a single mesh and every leaf one
-// instance of another, so the room's garland, the flower stands and the whole garden cost two draw calls together.
+// Roses and leaves in 3D, made in code. Every rose in a field is one instance of a single mesh and every leaf one
+// instance of another, so a whole field of flowers (the room's, or the garden's) costs two draw calls.
 import * as THREE from 'three';
 import { rng } from './textures.js';
 
@@ -123,7 +123,6 @@ export class FlowerField {
     this.leafMesh = new THREE.InstancedMesh(leafGeometry(), leafMat, maxLeaves);
     for (const m of [this.roseMesh, this.leafMesh]) {
       m.count = 0;
-      m.frustumCulled = false; // instances are spread across the whole world
       m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       scene.add(m);
     }
@@ -215,6 +214,9 @@ export class FlowerField {
     for (const m of [this.roseMesh, this.leafMesh]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // the field is culled as a whole when it is out of view: the room's flowers, seen from the garden
+      m.computeBoundingSphere();
+      m.frustumCulled = true;
     }
   }
 }

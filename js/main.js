@@ -25,13 +25,14 @@ function placeStart(camera) {
 }
 const STATIONS = [
   { key: 'hero', pos: [0, 3.35, -2.6], yaw: 0, dist: 8.2, camDy: -1.2, fill: 0.84, fillH: 0.5, maxW: 3.4, via: LAYOUT.passage },
-  { key: 'invite', pos: [0, 2.45, -48], yaw: 0, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6 },
-  // the rest stand where the groom's did until the garden is built
-  { key: 'date', pos: [0, 2.6, -44], yaw: 0, dist: 4.3, fill: 0.88, fillH: 0.8, maxW: 3.0, after: { x: 0, dy: 1.7 } },
-  { key: 'countdown', pos: [-5.42, 3.0, -56], yaw: Math.PI / 2, dist: 4.3, fill: 0.88, fillH: 0.6, maxW: 2.6, chains: true },
-  { key: 'venue', pos: [5.42, 2.95, -69.2], yaw: -Math.PI / 2, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, chains: true },
-  { key: 'dua', pos: [0, 3.3, -82], yaw: 0, dist: 4.8, fill: 0.86, fillH: 0.7, maxW: 2.6, after: { x: 3.4, dy: 0.3 } },
-  { key: 'final', pos: [0, 3.0, -99.1], yaw: 0, dist: 5.0, fill: 0.86, fillH: 0.84, maxW: 2.9 },
+  // the garden: cards on gold easels down the aisle, each framed by a rose arch; the dua held in the great arch;
+  // the last card in the gazebo. `after` steers the way on from a station clear of its arch.
+  { key: 'invite', pos: [0, 2.45, -48], yaw: 0, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, stand: true, frame: 'arch' },
+  { key: 'date', pos: [2.4, 2.2, -62], yaw: -0.28, dist: 4.3, fill: 0.88, fillH: 0.8, maxW: 3.0, stand: true, frame: 'arch', after: { x: -0.6, dy: 0 } },
+  { key: 'countdown', pos: [-2.4, 2.25, -76], yaw: 0.28, dist: 4.3, fill: 0.88, fillH: 0.6, maxW: 2.6, stand: true, frame: 'arch', after: { x: 0.6, dy: 0 } },
+  { key: 'venue', pos: [2.4, 2.4, -90], yaw: -0.28, dist: 4.3, fill: 0.86, fillH: 0.86, maxW: 2.6, stand: true, frame: 'arch', after: { x: -0.5, dy: 0 } },
+  { key: 'dua', pos: [0, 3.0, -104], yaw: 0, dist: 4.8, fill: 0.86, fillH: 0.7, maxW: 2.6 },
+  { key: 'final', pos: [0, 2.4, -121], yaw: 0, dist: 5.0, fill: 0.86, fillH: 0.84, maxW: 2.9, stand: true },
 ];
 const stationIndex = (i) => 1 + 2 * i;
 const LAST = stationIndex(STATIONS.length - 1);
@@ -97,7 +98,7 @@ async function start() {
   camera.fov = fovFor(camera.aspect);
   camera.updateProjectionMatrix();
 
-  const world = buildWorld({ scene, renderer, quality });
+  const world = buildWorld({ scene, renderer, quality, stations: STATIONS });
 
   /* camera path through every station; rebuilt when the screen changes shape, since the gate view depends on it */
   // The journey runs on p: the gate at 0, station i at 1 + 2i, the way between two stations at the even number in

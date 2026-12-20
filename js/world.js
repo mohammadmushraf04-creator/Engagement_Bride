@@ -6,6 +6,7 @@ import { LAYOUT } from './layout.js';
 import { FlowerField } from './flora.js';
 import { buildRoom } from './room.js';
 import { buildClouds } from './clouds.js';
+import { buildGarden } from './garden.js';
 
 export { LAYOUT };
 
@@ -49,7 +50,7 @@ function skyMaterial() {
   });
 }
 
-export function buildWorld({ scene, renderer, quality }) {
+export function buildWorld({ scene, renderer, quality, stations }) {
   const high = quality === 'high';
   const updaters = [];
 
@@ -108,6 +109,8 @@ export function buildWorld({ scene, renderer, quality }) {
   const clouds = buildClouds({ scene, quality });
   updaters.push((t, dt, camera) => clouds.update(t, dt, camera));
   flowers.finish();
+  const garden = buildGarden({ scene, mats, quality, stations });
+  updaters.push((t, dt, camera) => garden.update(t, dt, camera));
 
   /* drifting petals and gold dust around the camera */
   const glowMap = T.glowTexture();
@@ -226,6 +229,7 @@ export function buildWorld({ scene, renderer, quality }) {
     flowers,
     room,
     clouds,
+    garden,
     burst,
     update(t, dt, camera) { for (const u of updaters) u(t, dt, camera); },
   };

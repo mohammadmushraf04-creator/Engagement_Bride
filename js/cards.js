@@ -1,6 +1,8 @@
 // Invitation cards: real HTML placed in the 3D courtyard, plus their interactive parts.
 import * as THREE from 'three';
 import { CSS3DObject } from 'three/addons/CSS3DRenderer.js';
+import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
+import { LAYOUT } from './layout.js';
 import { archCardPath } from './arch.js';
 import { primeAudio } from './fireworks.js';
 
@@ -236,12 +238,34 @@ export function loadMap() {
   if (frame && !frame.src) frame.src = map.dataset.src;
 }
 
+// A gold easel for a card `w` wide whose bottom edge stands `bottom` above the ground, in the card's own frame (x along
+// the card, z towards the guest, y up from the ground). Its legs lean back behind the card, where the card hides them,
+// and a ledge runs under the card's bottom edge.
+function easelGeometry(w, h, bottom) {
+  const parts = [];
+  const rod = (a, b, r) => {
+    const d = new THREE.Vector3().subVectors(b, a);
+    const g = new THREE.CylinderGeometry(r, r, d.length(), 6, 1, true);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    parts.push(g.toNonIndexed());
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const top = bottom + Math.min(h * 0.32, 1.1);
+  for (const s of [-1, 1]) {
+    rod(V(s * w * 0.34, 0, 0.02), V(s * w * 0.14, top, -0.07), 0.022);
+    parts.push(new THREE.SphereGeometry(0.035, 8, 6).translate(s * w * 0.34, 0.02, 0.02).toNonIndexed());
+  }
+  rod(V(0, top - 0.05, -0.09), V(0, 0, -0.85), 0.02);
+  rod(V(-w * 0.25, bottom * 0.5, -0.035), V(w * 0.25, bottom * 0.5, -0.035), 0.014);
+  parts.push(new THREE.BoxGeometry(w * 0.82, 0.05, 0.085).translate(0, bottom - 0.026, 0.036).toNonIndexed());
+  for (const g of parts) for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+  return mergeGeometries(parts);
+}
+
 // Place each section in the scene and keep it sized to the viewport.
 export function placeCards({ scene, stations, goldMaterial }) {
   const els = [...document.querySelectorAll('.station')];
-  const chainGeo = new THREE.CylinderGeometry(0.01, 0.01, 1, 5);
-  chainGeo.translate(0, 0.5, 0);
-  const ringGeo = new THREE.TorusGeometry(0.035, 0.01, 6, 14);
   const items = els.map((el, i) => {
     const s = stations[i];
     const obj = new CSS3DObject(el);
@@ -249,17 +273,16 @@ export function placeCards({ scene, stations, goldMaterial }) {
     obj.rotation.y = s.yaw;
     scene.add(obj);
     const facing = new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw));
-    const chains = [];
-    if (s.chains) {
-      for (let c = 0; c < 2; c++) {
-        const chain = new THREE.Mesh(chainGeo, goldMaterial);
-        const ring = new THREE.Mesh(ringGeo, goldMaterial);
-        ring.rotation.y = s.yaw;
-        scene.add(chain, ring);
-        chains.push({ chain, ring });
-      }
+    let easel = null;
+    if (s.stand) {
+      easel = new THREE.Mesh(new THREE.BufferGeometry(), goldMaterial);
+      easel.name = `easel ${s.key}`;
+      easel.position.set(s.pos[0], LAYOUT.garden.y, s.pos[2]);
+      easel.rotation.y = s.yaw;
+      easel.visible = false;
+      scene.add(easel);
     }
-    return { el, obj, s, facing, chains, opacity: -1, anchor: new THREE.Vector3(...s.pos) };
+    return { el, obj, s, facing, easel, opacity: -1, anchor: new THREE.Vector3(...s.pos) };
   });
 
   const tmp = new THREE.Vector3();
@@ -274,16 +297,10 @@ export function placeCards({ scene, stations, goldMaterial }) {
         const k = Math.min((s.fill * Wv) / w, (s.fillH * Hv) / h, s.maxW / w);
         obj.scale.setScalar(k);
         it.worldW = w * k; it.worldH = h * k;
-        if (it.chains.length) {
-          const top = s.pos[1] + it.worldH / 2;
-          const height = Math.max(0.05, (s.hangFrom ?? 5.25) - top);
-          const along = new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
-          it.chains.forEach(({ chain, ring }, c) => {
-            const off = (c ? 1 : -1) * it.worldW * 0.32;
-            chain.position.set(s.pos[0], top + 0.03, s.pos[2]).addScaledVector(along, off);
-            chain.scale.set(1, height, 1);
-            ring.position.set(s.pos[0], top + 0.02, s.pos[2]).addScaledVector(along, off);
-          });
+        if (it.easel) {
+          // the easel reaches from the ground to the card's bottom edge, which moves as the card is resized
+          it.easel.geometry.dispose();
+          it.easel.geometry = easelGeometry(it.worldW, it.worldH, s.pos[1] - it.worldH / 2 - LAYOUT.garden.y);
         }
       }
     },
@@ -301,7 +318,8 @@ export function placeCards({ scene, stations, goldMaterial }) {
           it.el.style.opacity = a;
           it.obj.visible = a > 0.01;
           it.el.classList.toggle('is-live', a > 0.6);
-          for (const { chain, ring } of it.chains) { chain.visible = ring.visible = true; }
+          // an easel with no card on it would stand empty in the garden: it comes and goes with its card
+          if (it.easel) it.easel.visible = a > 0.01;
         }
       }
     },

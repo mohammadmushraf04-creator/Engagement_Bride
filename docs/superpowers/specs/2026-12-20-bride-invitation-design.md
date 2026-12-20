@@ -111,3 +111,36 @@ Opening, chosen by the user: **the drapes as the gate**. Also considered: a blus
 - Check in headless Chrome at 390×844 (phone) and 1440×900 (desktop): the closed drapes, the opening, every station, every card, the scratch tiles, the countdown, the map, save the date and share, start again, and `?flat`.
 - Watch the frame time at phone quality, and keep it within budget before adding polish.
 - What can't be checked here: how it feels on a real phone, and whether the music starts on a real iPhone. The user checks these on their own phone before sending the link.
+
+## Amendment (20 December 2026): a look of its own
+
+After seeing the first preview, the user said the welcome view and the cards looked like the groom's site, that the room did not look realistic, and that the chairs should look royal. Decided with the user:
+
+- **Only the fonts and the wording (the data) are shared with the groom's site.** Every visual and interface element gets its own design. This replaces the earlier lines "the card paper is ivory with gold" (Look) and "restyle the cards" (approach 1). The engine stays.
+- **Card style: rose-garden vellum** (chosen over "Mughal jharokha" and "pearl and satin"):
+  - Cards are blush vellum: nearly opaque, so text stays readable over bright clouds.
+  - Watercolour roses are painted in the card corners, and a rose-gold foil runs along the edge.
+  - Card colours come from the bride's theme: blush vellum, deep rose-wine ink for text, rose gold for foil and rules, and sage for small accents. The groom's gold-brown ink is not used.
+  - The navigation is a sage vine with rosebuds that open as each card is passed.
+  - Buttons are rounded and rose-toned.
+- **Welcome:** the names appear on a gold script sign with a flower backdrop above the royal chairs, like a real engagement stage. This replaces the floating names with a glow and a wreath.
+- **The room is realistic and grand:**
+  - a polished marble floor
+  - panelled walls with gold mouldings
+  - a coffered ceiling
+  - crystal chandeliers
+  - pilasters
+  - deeper drapes with a satin sheen
+  - fuller, mixed flowers
+  - soft shadows
+  - the glow of candles and the window
+- **Royal chairs:** a pair of thrones, each with a carved gold frame, a tall crested back, tufted velvet, scrolled arms and curved legs.
+- **Copied interface pieces to replace:**
+  - the welcome glow and wreath
+  - the butterflies
+  - the card designs
+  - the bead navigation
+  - the music button
+  - the double-chevron button
+  - the loader
+  - the 2D flowers flung across the screen

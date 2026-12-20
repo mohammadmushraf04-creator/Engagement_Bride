@@ -99,6 +99,20 @@ export async function arrive(page, i) {
     return s.p === s.target && s.target === 1 + 2 * i;
   }, { timeout: 120000, polling: 100 }, i);
   await frames(page, 3);
+  // At a frame or two a second (a large window in software WebGL) the page can report a card's on-screen box from
+  // before the move for a moment after it: wait until the box holds still.
+  const key = await page.evaluate((i) => window.__invite.stations[i].key, i);
+  let last = '';
+  for (let k = 0; k < 20; k++) {
+    const box = await page.evaluate((key) => {
+      const b = document.querySelector(`.station[data-key="${key}"]`).getBoundingClientRect();
+      return [b.left, b.top, b.right, b.bottom].map(Math.round).join(',');
+    }, key);
+    if (box === last) break;
+    last = box;
+    await sleep(800);
+    await frames(page, 2);
+  }
 }
 
 // Draw calls and triangles of the last WebGL frame.
@@ -337,6 +351,121 @@ const CHECKS = {
     await sleep(2500);
     await shot(page, 'passage-back');
     noErrors(page);
+  },
+
+  async journey() {
+    // every card in the garden stands on a gold easel, except the dua, which hangs in its great rose arch
+    const STANDS = ['invite', 'date', 'countdown', 'venue', 'final'];
+    const page = await openPage('/?s=hero', { reduced: true });
+    const keys = await page.evaluate(() => window.__invite.stations.map((s) => s.key));
+    const problems = [];
+    // the way through the garden never brushes past anything solid (the room's part is the passage check's)
+    await arrive(page, 1);
+    const clips = await page.evaluate(async () => {
+      const THREE = await import('three');
+      const { scene, pathAt, stations } = window.__invite;
+      const shown = (o) => { for (let p = o.parent; p; p = p.parent) if (!p.visible) return false; return true; };
+      const solid = [];
+      scene.traverse((o) => {
+        if (o.isMesh && !o.material.transparent && (o.visible || o.name.startsWith('easel')) && shown(o)) solid.push(o);
+      });
+      const ray = new THREE.Raycaster();
+      ray.far = 0.4;
+      const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((d) => new THREE.Vector3(...d));
+      const out = [];
+      const last = 1 + 2 * (stations.length - 1);
+      for (let p = 3; p <= last + 1e-6 && out.length < 4; p += 0.02) {
+        const at = pathAt(p);
+        for (const d of dirs) {
+          ray.set(at, d);
+          const hit = ray.intersectObjects(solid, false)[0];
+          if (hit) { out.push(`p ${p.toFixed(2)} (${at.toArray().map((v) => v.toFixed(1))}) near ${hit.object.name || hit.object.geometry.type}`); break; }
+        }
+      }
+      return out;
+    });
+    if (clips.length) problems.push(`the camera brushes past geometry: ${clips.join('; ')}`);
+    for (let i = 0; i < keys.length; i++) {
+      await arrive(page, i);
+      await sleep(1200); // fade-ins and blooms
+      const r = await page.evaluate(async (key, mustStand) => {
+        const THREE = await import('three');
+        const { LAYOUT } = await import('/js/layout.js');
+        const { camera, scene, stations } = window.__invite;
+        const op = [...document.querySelectorAll('.station')].map((el) => ({ key: el.dataset.key, o: parseFloat(el.style.opacity || '0') }));
+        const el = document.querySelector(`.station[data-key="${key}"]`);
+        const st = stations.find((s) => s.key === key);
+        const rect = el.getBoundingClientRect();
+        // the card's plane in the scene
+        const anchor = new THREE.Vector3(...st.pos);
+        const normal = new THREE.Vector3(Math.sin(st.yaw), 0, Math.cos(st.yaw));
+        const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor);
+        const solid = [];
+        scene.traverseVisible((o) => { if (o.isMesh && !o.material.transparent && o.material.visible !== false) solid.push(o); });
+        const ray = new THREE.Raycaster();
+        const toPlane = (sx, sy) => {
+          ray.setFromCamera(new THREE.Vector2((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1), camera);
+          const hit = new THREE.Vector3();
+          return ray.ray.intersectPlane(plane, hit) ? hit : null;
+        };
+        // nothing solid between the camera and the card, sampled across its face
+        const blocked = [];
+        for (const fx of [0.12, 0.5, 0.88]) for (const fy of [0.12, 0.5, 0.88]) {
+          const sx = rect.left + rect.width * fx, sy = rect.top + rect.height * fy;
+          const onCard = toPlane(sx, sy);
+          if (!onCard) continue;
+          const d = onCard.distanceTo(camera.position);
+          const hit = ray.intersectObjects(solid, false).find((h) => h.distance < d - 0.05);
+          if (hit) blocked.push(`${fx},${fy} by ${hit.object.name || hit.object.geometry.type}`);
+        }
+        // a card with a stand rests on something solid just under its bottom edge, and there is ground beneath it
+        let stands = null, ground = null;
+        if (mustStand) {
+          // from just inside the card's lower edge (the edge itself slants on a turned card) straight down
+          const foot = toPlane(rect.left + rect.width / 2, rect.bottom - 1);
+          ray.set(foot.clone().addScaledVector(normal, 0.02).add(new THREE.Vector3(0, 0.15, 0)), new THREE.Vector3(0, -1, 0));
+          ray.far = 0.4;
+          stands = ray.intersectObjects(solid, false).length > 0;
+          ray.set(new THREE.Vector3(anchor.x, LAYOUT.garden.y + 0.6, anchor.z).addScaledVector(normal, 1.2), new THREE.Vector3(0, -1, 0));
+          ray.far = 1.2;
+          ground = ray.intersectObjects(solid, false).length > 0;
+        }
+        return { op, blocked, stands, ground };
+      }, keys[i], STANDS.includes(keys[i]));
+      const me = r.op.find((o) => o.key === keys[i]);
+      if (me.o !== 1) problems.push(`${keys[i]} opacity ${me.o}`);
+      const others = r.op.filter((o) => o.key !== keys[i] && o.o > 0.05).map((o) => o.key);
+      if (others.length) problems.push(`at ${keys[i]} also showing ${others.join(',')}`);
+      if (r.blocked.length) problems.push(`${keys[i]} hidden behind geometry at ${r.blocked.slice(0, 2).join('; ')}`);
+      if (r.stands === false) problems.push(`${keys[i]} has nothing to stand on`);
+      if (r.ground === false) problems.push(`${keys[i]} has no ground under it`);
+      await shot(page, `station-${keys[i]}`);
+    }
+    expect(!problems.length, problems.slice(0, 4).join(' | '));
+    noErrors(page);
+  },
+
+  async fit() {
+    const sizes = [[390, 844], [360, 640], [375, 667], [820, 1180], [1440, 900], [1920, 1080]];
+    const problems = [];
+    for (const [w, h] of sizes) {
+      const page = await openPage('/?s=hero', { reduced: true, view: viewport(w, h) });
+      const keys = await page.evaluate(() => window.__invite.stations.map((s) => s.key));
+      for (let i = 0; i < keys.length; i++) {
+        await arrive(page, i);
+        const r = await page.evaluate((key) => {
+          const b = document.querySelector(`.station[data-key="${key}"]`).getBoundingClientRect();
+          return { l: b.left, t: b.top, r: b.right, b: b.bottom };
+        }, keys[i]);
+        const m = 8;
+        if (r.l < m || r.t < m || r.r > w - m || r.b > h - m) {
+          problems.push(`${w}x${h} ${keys[i]} at ${Math.round(r.l)},${Math.round(r.t)}–${Math.round(r.r)},${Math.round(r.b)}`);
+        }
+      }
+      noErrors(page);
+      await page.close();
+    }
+    expect(!problems.length, `cards off screen: ${problems.slice(0, 5).join('; ')}`);
   },
 
   async flat() {
