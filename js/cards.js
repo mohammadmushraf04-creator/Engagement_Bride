@@ -5,12 +5,12 @@ import { archCardPath } from './arch.js';
 import { primeAudio } from './fireworks.js';
 
 export const EVENT = {
-  title: 'Mehfil-e-Mangni of Mohammed Owaisuddin',
+  title: 'Mehfil-e-Mangni of Rumaisa Ali',
   start: '2027-01-07T21:00:00+05:30',
   startUTC: '20270107T153000Z',
   endUTC: '20270107T183000Z',
   location: 'Rhodium 7 Convention Hall, Pillar No. 245, Rajendra Nagar, Hyderabad',
-  details: 'With the blessings of Allah, you are cordially invited to the Mehfil-e-Mangni of Mohammed Owaisuddin.',
+  details: 'With the blessings of Allah, you are cordially invited to the Mehfil-e-Mangni of Rumaisa Ali.',
 };
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -189,7 +189,7 @@ function setupActions({ onReplay }) {
   if (apple) {
     const ics = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mehfil-e-Mangni//Invitation//EN', 'BEGIN:VEVENT',
-      'UID:mehfil-e-mangni-20270107-owaisuddin-rumaisa', 'DTSTAMP:20261218T000000Z',
+      'UID:mehfil-e-mangni-20270107-rumaisa-owaisuddin', 'DTSTAMP:20261218T000000Z',
       `DTSTART:${EVENT.startUTC}`, `DTEND:${EVENT.endUTC}`,
       `SUMMARY:${EVENT.title}`, `LOCATION:${EVENT.location.replace(/,/g, '\\,')}`,
       `DESCRIPTION:${EVENT.details.replace(/,/g, '\\,')}`, 'END:VEVENT', 'END:VCALENDAR',
@@ -207,7 +207,7 @@ function setupActions({ onReplay }) {
 
   const url = location.href.split(/[?#]/)[0];
   document.getElementById('share-btn').addEventListener('click', async () => {
-    const data = { title: EVENT.title, text: 'You are invited to the Mehfil-e-Mangni of Mohammed Owaisuddin', url };
+    const data = { title: EVENT.title, text: 'You are invited to the Mehfil-e-Mangni of Rumaisa Ali', url };
     if (navigator.share) {
       try { await navigator.share(data); } catch { /* dismissed */ }
       return;

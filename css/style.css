@@ -1,5 +1,8 @@
-/* Mehfil-e-Mangni: ivory, champagne gold and Mughal marble */
+/* Mehfil-e-Mangni, from the bride's side: blush, peach, ivory and warm gold */
 :root {
+  --blush: #F2C4BE;
+  --blush-deep: #C9787A;
+  --peach: #F4A97E;
   --ivory: #FBF8F2;
   --paper: #FFFDF8;
   --marble: #EFE7DA;

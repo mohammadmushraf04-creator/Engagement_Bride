@@ -1,7 +1,8 @@
-// Background music: 3:15 to 4:00 of "Bismillah" (Salim-Sulaiman, Kailash Kher, Munawar Masoom, Coke Studio @ MTV
-// Season 3), streamed from the official Coke Studio India upload through YouTube's player, which is kept out of sight.
-// The gold music button plays and pauses it.
-export const SONG = { id: 'w1sqYgnwEqI', start: 195, end: 240 };
+// Background music: "Kun Faya Kun" (A.R. Rahman, Javed Ali, Mohit Chauhan, from the film Rockstar), streamed from the
+// official T-Series upload through YouTube's player, which is kept out of sight. The gold music button plays and pauses it.
+// TODO(family): the song is a suggestion until Rumaisa's family confirms it, and the looped stretch (start/end, in
+// seconds) still needs choosing by ear.
+export const SONG = { id: 'T94PHkuydcw', start: 128, end: 188 };
 
 const $ = (s) => document.querySelector(s);
 let player = null, wanted = false, paused = false;

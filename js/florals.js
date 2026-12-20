@@ -29,7 +29,7 @@ function flower(defs, x, y, r, kind, seed) {
     peony: [[0, '#B8616A'], [0.35, '#D6939A'], [0.75, '#EDC6C3'], [1, '#F8E4DF']],
     blush: [[0, '#C98E86'], [0.4, '#E4B9AE'], [0.8, '#F4DDD3'], [1, '#FBEFE8']],
     cream: [[0, '#D9B98C'], [0.35, '#EBD6B4'], [0.75, '#F6EAD6'], [1, '#FFF9EE']],
-    dahlia: [[0, '#C9746A'], [0.35, '#E3A497'], [0.75, '#F3D0C4'], [1, '#FCEDE6']],
+    dahlia: [[0, '#D9825A'], [0.35, '#F0A982'], [0.75, '#F8CFB4'], [1, '#FDEDE2']], // peach, as in the bride's roses
   }[kind];
   const fill = radial(defs, pal, 0, 0, r * 1.05);
   const rings = kind === 'dahlia'
