@@ -46,4 +46,4 @@ Not yet checked:
 - The map on a real high-DPI phone. Headless Chrome screenshots draw every cross-origin iframe at the wrong size at 2× pixel density, so they cannot show it.
 
 Still to do:
-- Turn on GitHub Pages (Settings → Pages → deploy from `main`, root). The `og:image` URL assumes `https://mohammadmushraf04-creator.github.io/Engagement_Design/`
+- Turn on GitHub Pages (Settings → Pages → deploy from `main`, root). The `og:image` URL assumes `https://mohammadmushraf04-creator.github.io/Engagement_Bride/`
