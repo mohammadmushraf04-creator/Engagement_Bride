@@ -316,6 +316,7 @@ body.opening #gate { opacity: 0; transition: opacity .5s; pointer-events: none; 
 /* in loving memory, then a sage vine with a rose where the printed card says "of" */
 .memory { text-align: center; }
 .memory-pre { font-style: italic; font-weight: 500; font-size: 20px; line-height: 1.3; }
+.memory-pre-next { margin-top: 10px; }
 .memory-names { margin-top: 1px; }
 .st-invite .memory-rel { font-size: 15px; font-style: italic; font-weight: 400; color: var(--rose-ink-soft); }
 .divider { display: block; width: 80%; height: auto; margin: 9px auto 7px; overflow: visible; }
